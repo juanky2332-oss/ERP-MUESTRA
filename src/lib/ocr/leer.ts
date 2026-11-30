@@ -2,10 +2,11 @@ import 'server-only'
 
 import OpenAI from 'openai'
 import { CAMPOS_JSON, REGLAS_PARTES } from '@/lib/ocr-prompts'
+import { MODELO_TEXTO_BARATO, opcionesModelo } from '@/lib/ai/modelo'
 const pdf = require('pdf-extraction')
 
 /** Modelo usado para leer documentos. Configurable sin tocar código. */
-const MODELO_OCR = process.env.OPENAI_MODEL_OCR || 'gpt-4o'
+const MODELO_OCR = process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO
 
 /** Longitud mínima de texto para dar por buena la extracción de un PDF. */
 const MIN_TEXTO_PDF = 40
@@ -115,7 +116,8 @@ export async function leerDocumentoConIA(buffer: Buffer, contentType: string): P
                         { role: "system", content: PROMPT_PDF },
                         { role: "user", content: extractedText }
                     ],
-                    response_format: { type: "json_object" }
+                    response_format: { type: "json_object" },
+                    ...(opcionesModelo(MODELO_OCR) as any),
                 });
 
                 const jsonData = parsearRespuesta(aiResponse.choices[0].message.content);
@@ -146,6 +148,7 @@ export async function leerDocumentoConIA(buffer: Buffer, contentType: string): P
                         },
                     ],
                     response_format: { type: "json_object" },
+                    ...(opcionesModelo(MODELO_OCR) as any),
                 });
 
                 const jsonData = parsearRespuesta(aiResponse.choices[0].message.content);
@@ -177,7 +180,7 @@ export async function leerDocumentoConIA(buffer: Buffer, contentType: string): P
                 },
             ],
             response_format: { type: "json_object" },
-            max_tokens: 1000,
+            ...(opcionesModelo(MODELO_OCR, { maxTokens: 1000 }) as any),
         });
 
         const content = aiResponse.choices[0].message.content;

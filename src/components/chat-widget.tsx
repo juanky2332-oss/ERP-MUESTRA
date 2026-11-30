@@ -238,22 +238,19 @@ export function ChatWidget() {
 
     if (!isOpen) {
         return (
-            <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50 flex flex-col items-end gap-2 pointer-events-none">
+            <div className="fixed bottom-[5.5rem] right-3 md:bottom-6 md:right-6 z-50 flex flex-col items-end gap-2 pointer-events-none animate-in fade-in zoom-in-75 duration-500">
                 <Button
                     onClick={() => setIsOpen(true)}
-                    className="h-14 w-14 md:h-16 md:w-16 rounded-full shadow-[0_10px_30px_-6px_rgba(161,28,240,.55)] bg-white hover:bg-white border-4 border-white p-0 relative group transition-all duration-500 hover:scale-110 active:scale-95 pointer-events-auto"
+                    className="h-12 w-12 md:h-16 md:w-16 rounded-full shadow-[0_10px_30px_-6px_rgba(161,28,240,.55)] bg-white hover:bg-white border-[3px] md:border-4 border-white dark:border-card p-0 relative group transition-transform duration-300 hover:scale-110 active:scale-95 pointer-events-auto"
                     title={`Habla con ${nombreAsistente}`}
                 >
                     <div className="absolute inset-0 rounded-full overflow-hidden degradado flex items-end justify-center group-hover:scale-105 transition-transform duration-500">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src="/tuerqui/saluda.webp" alt={nombreAsistente} width={64} height={64} className="h-[92%] w-[92%] object-contain tuerqui-flota drop-shadow" />
                     </div>
-                    <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-4 w-4 bg-green-500 border-2 border-white"></span>
-                    </span>
+                    <span className="absolute -top-0.5 -right-0.5 inline-flex rounded-full h-3.5 w-3.5 bg-green-500 border-2 border-white dark:border-card" />
                 </Button>
-                <BrandingFooter />
+                <div className="hidden md:block"><BrandingFooter /></div>
             </div>
         )
     }

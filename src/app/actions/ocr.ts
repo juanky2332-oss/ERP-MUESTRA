@@ -1,5 +1,6 @@
 'use server'
 
+import { MODELO_TEXTO_BARATO, opcionesModelo } from '@/lib/ai/modelo'
 import OpenAI from 'openai'
 import { getContexto } from '@/lib/auth'
 import { REGLAS_PARTES } from '@/lib/ocr-prompts'
@@ -44,7 +45,7 @@ Extrae los siguientes campos: emisor_nombre, emisor_cif, receptor_nombre, recept
         }
 
         const response = await openai.chat.completions.create({
-            model: "gpt-4o",
+            model: process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO,
             messages: [
                 {
                     role: "system",
@@ -63,7 +64,7 @@ Extrae los siguientes campos: emisor_nombre, emisor_cif, receptor_nombre, recept
                     ],
                 },
             ],
-            max_tokens: 1000,
+            ...(opcionesModelo(process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO, { maxTokens: 1000 }) as any),
             response_format: { type: "json_object" }
         })
 

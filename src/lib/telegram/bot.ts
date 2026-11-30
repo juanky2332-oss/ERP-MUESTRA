@@ -427,7 +427,7 @@ async function recibirFirmado(s: Sesion, archivo: { buffer: Buffer }, tipo: stri
     const sub = await subirArchivo(s.ctx, 'albaranes-firmados', 'firmados', archivo.buffer, tipo, ext)
     let datos: any = {}
     try { datos = await leerDocumentoFirmado(s.ctx, archivo.buffer, tipo) } catch (e: any) { datos = {} }
-    registrarUsoIA(s.ctx, { accion: 'ocr_firmado', modelo: 'gpt-4o', tokensEntrada: 1500, tokensSalida: 300 }).catch(() => { })
+    registrarUsoIA(s.ctx, { accion: 'ocr_firmado', modelo: process.env.OPENAI_MODEL_OCR || 'gpt-5.4-mini', tokensEntrada: 1500, tokensSalida: 600 }).catch(() => { })
     let candidatos = await sugerirVinculos(s.ctx, datos, 4)
     if (destinoFijo) {
         const { data: a } = await s.ctx.supabase.from('albaranes').select('id, numero, cliente_razon_social, fecha, total, factura_id').eq('id', destinoFijo).maybeSingle()
@@ -690,7 +690,7 @@ async function recibirArchivo(s: Sesion, message: any) {
     await enviar(s.chatId, '🔎 Leyendo el documento…')
     const sub = await subirArchivo(s.ctx, 'gastos', 'gastos', archivo.buffer, tipo, ext)
     const ocr = await leerDocumentoConIA(archivo.buffer, tipo)
-    registrarUsoIA(s.ctx, { accion: 'ocr_gasto', modelo: 'gpt-4o', tokensEntrada: 1500, tokensSalida: 300 }).catch(() => { })
+    registrarUsoIA(s.ctx, { accion: 'ocr_gasto', modelo: process.env.OPENAI_MODEL_OCR || 'gpt-5.4-mini', tokensEntrada: 1500, tokensSalida: 600 }).catch(() => { })
     if (!ocr.success) return enviar(s.chatId, `No he podido leer el documento: ${esc(ocr.error || '')}\nPrueba con una foto más nítida, o escribe los datos (proveedor, importe e IVA).`)
     const d = ocr.data || {}
     const prov = resolveExpenseSupplier(d)

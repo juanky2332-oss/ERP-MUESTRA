@@ -25,7 +25,7 @@ import {
     FolderArchive,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useEmpresa } from '@/hooks/use-empresa'
 import { MODULOS, moduloActivo, RUTA_FUNCION } from '@/lib/modulos'
 
@@ -105,7 +105,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                                 title={collapsed ? item.label : undefined}
                                 onClick={onNavigate}
                                 className={cn(
-                                    "flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 group relative overflow-hidden",
+                                    cn("flex items-center gap-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 group relative overflow-hidden", collapsed ? "justify-center px-0" : "px-3.5"),
                                     isActive
                                         ? "bg-sidebar-primary/10 text-sidebar-primary-foreground shadow-[0_1px_18px_rgba(210,123,255,0.18)] ring-1 ring-sidebar-primary/20"
                                         : "text-sidebar-foreground hover:text-white hover:bg-white/5"
@@ -141,7 +141,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                             return (
                                 <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} onClick={onNavigate}
                                     className={cn(
-                                        "flex items-center gap-3.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group relative",
+                                        cn("flex items-center gap-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group relative", collapsed ? "justify-center px-0" : "px-3.5"),
                                         isActive ? "bg-sidebar-primary/10 text-sidebar-primary-foreground ring-1 ring-sidebar-primary/20" : "text-sidebar-foreground/80 hover:text-white hover:bg-white/5"
                                     )}>
                                     <item.icon className={cn("h-4.5 w-4.5 shrink-0 transition-colors", isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60 group-hover:text-white")} />
@@ -164,7 +164,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                                 title={collapsed ? item.label : undefined}
                                 onClick={onNavigate}
                                 className={cn(
-                                    "flex items-center gap-3.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group relative",
+                                    cn("flex items-center gap-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group relative", collapsed ? "justify-center px-0" : "px-3.5"),
                                     isActive
                                         ? "bg-sidebar-primary/10 text-sidebar-primary-foreground ring-1 ring-sidebar-primary/20"
                                         : "text-sidebar-foreground/80 hover:text-white hover:bg-white/5"
@@ -198,6 +198,13 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
 export function Sidebar() {
     const pathname = usePathname()
     const [collapsed, setCollapsed] = useState(false)
+    // Tablet o pantalla estrecha: el menú empieza recogido (solo iconos) para dejar sitio. Se recuerda lo que elija cada uno.
+    useEffect(() => {
+        let guardado: string | null = null
+        try { guardado = localStorage.getItem('erp-menu-recogido') } catch { /* sin almacenamiento */ }
+        setCollapsed(guardado != null ? guardado === '1' : window.innerWidth < 1180)
+    }, [])
+    const cambiar = () => setCollapsed(c => { try { localStorage.setItem('erp-menu-recogido', c ? '0' : '1') } catch { /* nada */ } return !c })
 
     return (
         <aside className={cn(
@@ -207,8 +214,9 @@ export function Sidebar() {
             <SidebarContent collapsed={collapsed} pathname={pathname} />
 
             <button
-                onClick={() => setCollapsed(!collapsed)}
-                className="absolute -right-3 top-24 bg-white border border-slate-200 rounded-full p-1.5 shadow-xl hover:bg-slate-50 text-slate-400 hover:text-primary transition-all active:scale-90"
+                onClick={cambiar}
+                aria-label={collapsed ? 'Abrir el menú' : 'Recoger el menú'}
+                className="absolute -right-3 top-24 bg-card border border-border rounded-full p-1.5 shadow-xl hover:bg-muted text-muted-foreground hover:text-primary transition-all active:scale-90"
             >
                 {collapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
             </button>

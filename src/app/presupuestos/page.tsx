@@ -96,146 +96,9 @@ export default function PresupuestosPage() {
         })
     }
 
-    return (
+    // Estado y acciones de cada fila: los usan la tabla (ordenador) y las tarjetas (móvil)
+    const accionesDe = (budget: any) => (
         <>
-            <div className="space-y-6 max-w-[1600px] w-full mx-auto px-6 py-8 animate-in fade-in duration-500">
-                {/* Header: KPIs + Global Date Selector */}
-                <div className="flex flex-col gap-6">
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Presupuestos</h1>
-                            <p className="text-slate-500 mt-1">Gestión y seguimiento de ofertas comerciales</p>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                            <GlobalDateSelector />
-                            <Link href="/presupuestos/new">
-                                <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 transition-all hover:scale-105 active:scale-95 font-bold">
-                                    <Plus className="w-4 h-4 mr-2" />
-                                    Nuevo Presupuesto
-                                </Button>
-                            </Link>
-                        </div>
-                    </div>
-
-                    {/* KPI Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Ofertado</h3>
-                                <Euro className="h-4 w-4 text-slate-400" />
-                            </div>
-                            <div className="text-2xl font-bold text-slate-900">{formatCurrency(stats.totalOfertado)}</div>
-                            <p className="text-xs text-slate-500 mt-1">En el periodo seleccionado</p>
-                        </Card>
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Aceptado</h3>
-                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                            </div>
-                            <div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.totalAceptado)}</div>
-                            <p className="text-xs text-emerald-600/80 mt-1">Presupuestos traspasados</p>
-                        </Card>
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Tasa de Conversión</h3>
-                                <PieChart className="h-4 w-4 text-blue-500" />
-                            </div>
-                            <div className="text-2xl font-bold text-blue-600">
-                                {stats.totalOfertado > 0 ? ((stats.totalAceptado / stats.totalOfertado) * 100).toFixed(1) : 0}%
-                            </div>
-                            <p className="text-xs text-blue-600/80 mt-1">Éxito comercial</p>
-                        </Card>
-                    </div>
-                </div>
-
-                {/* Filter Tabs */}
-                <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }} className="w-full">
-                    <div className="flex items-center justify-between mb-4">
-                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-wrap">
-                            <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Todos <span className="ml-2 bg-slate-200 text-slate-600 py-0.5 px-2 rounded-full text-[10px]">{counters?.all || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="PENDIENTE" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-amber-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Pendientes <span className="ml-2 bg-amber-100 text-amber-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pendiente || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="TRASPASADO" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Traspasados <span className="ml-2 bg-emerald-100 text-emerald-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.traspasado || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="ENVIADO" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Enviados <span className="ml-2 bg-blue-100 text-blue-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.enviado || 0}</span>
-                            </TabsTrigger>
-                        </TabsList>
-
-                        <div className="flex items-center gap-2">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <Input
-                                    placeholder="Buscar presupuesto..."
-                                    className="pl-9 w-[250px] bg-white border-slate-200 focus:border-blue-500 transition-all font-medium"
-                                    value={search}
-                                    onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {isLoading ? (
-                        <div className="flex justify-center py-20">
-                            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                        </div>
-                    ) : (
-                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
-                                        <TableHead className="w-[120px]"><SortableHeader label="Número" columnKey="numero" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
-                                        <TableHead className="w-[120px]"><SortableHeader label="Fecha" columnKey="fecha" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
-                                        <TableHead className="w-[300px]"><SortableHeader label="Cliente" columnKey="cliente_razon_social" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
-                                        <TableHead className="hidden md:table-cell">Concepto</TableHead>
-                                        <TableHead className="text-right w-[120px]">Imp. Base</TableHead>
-                                        <TableHead className="text-right w-[120px]">IVA</TableHead>
-                                        <TableHead className="text-right w-[120px]"><SortableHeader label="Total" columnKey="total" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
-                                        <TableHead className="w-[150px]">Estado</TableHead>
-                                        <TableHead className="w-[180px] text-center">Acciones</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {budgets.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={9} className="text-center h-32 text-slate-500">
-                                                No se encontraron presupuestos
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        budgets.map((budget) => (
-                                            <TableRow key={budget.id} className="hover:bg-slate-50/80 transition-colors group">
-                                                <TableCell className="font-bold text-slate-700">{budget.numero}</TableCell>
-                                                <TableCell className="text-slate-600">{format(new Date(budget.fecha), 'dd/MM/yyyy')}</TableCell>
-                                                <TableCell>
-                                                    <div className="flex flex-col">
-                                                        <span className="font-semibold text-slate-900">{budget.cliente_razon_social}</span>
-                                                        {budget.pedido_referencia && <span className="text-xs text-slate-400">Ref: {budget.pedido_referencia}</span>}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="hidden md:table-cell text-sm text-slate-500 max-w-[200px] truncate" title={budget.lineas?.[0]?.descripcion || budget.descripcion || ''}>
-                                                    {budget.lineas?.[0]?.descripcion || budget.descripcion || '-'}
-                                                </TableCell>
-                                                <TableCell className="text-right font-mono text-slate-600">{formatCurrency(budget.base_imponible)}</TableCell>
-                                                <TableCell className="text-right font-mono text-slate-500 text-xs">{formatCurrency(budget.iva_importe)}</TableCell>
-                                                <TableCell className="text-right font-bold font-mono text-slate-900">{formatCurrency(budget.total)}</TableCell>
-                                                <TableCell>
-                                                    {/* STATUS FLAGS VISUALIZATION */}
-                                                    <div className="flex flex-col gap-1 items-start">
-                                                        {budget.statuses?.includes('traspasado') && <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 shadow-none font-bold">Traspasado</Badge>}
-                                                        {budget.statuses?.includes('pendiente') && <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-200 shadow-none font-bold">Pendiente</Badge>}
-                                                        {budget.statuses?.includes('enviado') && <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-200 shadow-none font-bold">Enviado</Badge>}
-                                                        {(budget as any).aceptado && <Badge className="bg-emerald-600 text-white shadow-none font-bold">Aceptado</Badge>}
-                                                        {(budget as any).rechazado && <Badge className="bg-rose-100 text-rose-700 shadow-none font-bold">Rechazado</Badge>}
-                                                        {!(budget as any).aceptado && !(budget as any).rechazado && !budget.statuses?.includes('traspasado') && (budget as any).fecha_validez && (budget as any).fecha_validez < hoyISO() && <Badge className="bg-slate-200 text-slate-600 shadow-none font-bold">Caducado</Badge>}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
                                                     <div className="flex items-center justify-center gap-2">
                                                         <DocumentPreviewModal
                                                             document={budget}
@@ -270,6 +133,181 @@ export default function PresupuestosPage() {
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
                                                     </div>
+        </>
+    )
+    const estadoDe = (budget: any) => (
+        <>
+                                                    {/* STATUS FLAGS VISUALIZATION */}
+                                                    <div className="flex flex-col gap-1 items-start">
+                                                        {budget.statuses?.includes('traspasado') && <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 shadow-none font-bold">Traspasado</Badge>}
+                                                        {budget.statuses?.includes('pendiente') && <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-200 shadow-none font-bold">Pendiente</Badge>}
+                                                        {budget.statuses?.includes('enviado') && <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-200 shadow-none font-bold">Enviado</Badge>}
+                                                        {(budget as any).aceptado && <Badge className="bg-emerald-600 text-white shadow-none font-bold">Aceptado</Badge>}
+                                                        {(budget as any).rechazado && <Badge className="bg-rose-100 text-rose-700 shadow-none font-bold">Rechazado</Badge>}
+                                                        {!(budget as any).aceptado && !(budget as any).rechazado && !budget.statuses?.includes('traspasado') && (budget as any).fecha_validez && (budget as any).fecha_validez < hoyISO() && <Badge className="bg-slate-200 text-slate-600 shadow-none font-bold">Caducado</Badge>}
+                                                    </div>
+        </>
+    )
+
+    return (
+        <>
+            <div className="space-y-6 w-full">
+                {/* Header: KPIs + Global Date Selector */}
+                <div className="flex flex-col gap-6">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+                        <div>
+                            <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">Presupuestos</h1>
+                            <p className="text-muted-foreground mt-1">Gestión y seguimiento de ofertas comerciales</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                            <GlobalDateSelector />
+                            <Link href="/presupuestos/new">
+                                <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 transition-all hover:scale-105 active:scale-95 font-bold">
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Nuevo Presupuesto
+                                </Button>
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* KPI Cards */}
+                    <div className="tira-kpi md:grid md:grid-cols-3 gap-4">
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Ofertado</h3>
+                                <Euro className="h-4 w-4 text-slate-400" />
+                            </div>
+                            <div className="text-2xl font-bold text-slate-900">{formatCurrency(stats.totalOfertado)}</div>
+                            <p className="text-xs text-slate-500 mt-1">En el periodo seleccionado</p>
+                        </Card>
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Aceptado</h3>
+                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                            </div>
+                            <div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.totalAceptado)}</div>
+                            <p className="text-xs text-emerald-600/80 mt-1">Presupuestos traspasados</p>
+                        </Card>
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Tasa de Conversión</h3>
+                                <PieChart className="h-4 w-4 text-blue-500" />
+                            </div>
+                            <div className="text-2xl font-bold text-blue-600">
+                                {stats.totalOfertado > 0 ? ((stats.totalAceptado / stats.totalOfertado) * 100).toFixed(1) : 0}%
+                            </div>
+                            <p className="text-xs text-blue-600/80 mt-1">Éxito comercial</p>
+                        </Card>
+                    </div>
+                </div>
+
+                {/* Filter Tabs */}
+                <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }} className="w-full">
+                    <div className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between mb-4">
+                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-nowrap justify-start w-full lg:w-auto overflow-x-auto tira-movil">
+                            <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Todos <span className="ml-2 bg-slate-200 text-slate-600 py-0.5 px-2 rounded-full text-[10px]">{counters?.all || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="PENDIENTE" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-amber-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Pendientes <span className="ml-2 bg-amber-100 text-amber-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pendiente || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="TRASPASADO" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Traspasados <span className="ml-2 bg-emerald-100 text-emerald-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.traspasado || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="ENVIADO" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Enviados <span className="ml-2 bg-blue-100 text-blue-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.enviado || 0}</span>
+                            </TabsTrigger>
+                        </TabsList>
+
+                        <div className="flex items-center gap-2 w-full lg:w-auto">
+                            <div className="relative w-full lg:w-auto">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input
+                                    placeholder="Buscar presupuesto..."
+                                    className="pl-9 w-full lg:w-[250px] bg-white border-slate-200 focus:border-blue-500 transition-all font-medium"
+                                    value={search}
+                                    onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+{/* Móvil: tarjetas en vez de tabla (30-11-2026) */}
+                    <div className="lg:hidden space-y-3">
+                        {isLoading ? (
+                            Array.from({ length: 4 }).map((_, i) => <div key={i} className="esqueleto h-28 rounded-2xl" />)
+                        ) : (budgets || []).length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No hay presupuestos con este filtro.</div>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2 escalonado">
+                            {(budgets || []).map((budget: any) => (
+                            <div key={budget.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-extrabold text-foreground leading-tight truncate">{budget.numero}</p>
+                                        <p className="text-sm text-muted-foreground truncate mt-0.5">{budget.cliente_razon_social}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{(() => { try { return budget.fecha ? format(new Date(budget.fecha), "d MMM yyyy", { locale: es }) : '' } catch { return '' } })()}{budget.pedido_referencia ? ` · Ref. ${budget.pedido_referencia}` : ''}</p>
+                                    </div>
+                                    <p className="font-extrabold tabular-nums shrink-0 text-foreground">{formatCurrency(budget.total)}</p>
+                                </div>
+                                <div className="mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-start">{estadoDe(budget)}</div>
+                                <div className="mt-3 pt-3 border-t border-border flex justify-end [&>div]:flex-wrap [&>div]:justify-end">{accionesDe(budget)}</div>
+                            </div>
+                            ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {isLoading ? (
+                        <div className="hidden lg:flex justify-center py-20">
+                            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                        </div>
+                    ) : (
+                        <div className="hidden lg:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                                        <TableHead className="w-[120px]"><SortableHeader label="Número" columnKey="numero" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
+                                        <TableHead className="w-[120px]"><SortableHeader label="Fecha" columnKey="fecha" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
+                                        <TableHead className="w-[300px]"><SortableHeader label="Cliente" columnKey="cliente_razon_social" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
+                                        <TableHead className="hidden 2xl:table-cell">Concepto</TableHead>
+                                        <TableHead className="text-right w-[120px]">Imp. Base</TableHead>
+                                        <TableHead className="text-right w-[120px]">IVA</TableHead>
+                                        <TableHead className="text-right w-[120px]"><SortableHeader label="Total" columnKey="total" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} /></TableHead>
+                                        <TableHead className="w-[150px]">Estado</TableHead>
+                                        <TableHead className="w-[180px] text-center">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {budgets.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={9} className="text-center h-32 text-slate-500">
+                                                No se encontraron presupuestos
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        budgets.map((budget) => (
+                                            <TableRow key={budget.id} className="hover:bg-slate-50/80 transition-colors group">
+                                                <TableCell className="font-bold text-slate-700">{budget.numero}</TableCell>
+                                                <TableCell className="text-slate-600">{format(new Date(budget.fecha), 'dd/MM/yyyy')}</TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-col">
+                                                        <span className="font-semibold text-slate-900">{budget.cliente_razon_social}</span>
+                                                        {budget.pedido_referencia && <span className="text-xs text-slate-400">Ref: {budget.pedido_referencia}</span>}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="hidden 2xl:table-cell text-sm text-slate-500 max-w-[200px] truncate" title={budget.lineas?.[0]?.descripcion || budget.descripcion || ''}>
+                                                    {budget.lineas?.[0]?.descripcion || budget.descripcion || '-'}
+                                                </TableCell>
+                                                <TableCell className="text-right font-mono text-slate-600">{formatCurrency(budget.base_imponible)}</TableCell>
+                                                <TableCell className="text-right font-mono text-slate-500 text-xs">{formatCurrency(budget.iva_importe)}</TableCell>
+                                                <TableCell className="text-right font-bold font-mono text-slate-900">{formatCurrency(budget.total)}</TableCell>
+                                                <TableCell>
+                                                    {estadoDe(budget)}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {accionesDe(budget)}
                                                 </TableCell>
                                             </TableRow>
                                         ))

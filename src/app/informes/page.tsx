@@ -142,9 +142,10 @@ function Grafico({ a }: { a: Informe }) {
                     </div>
                 )
             })()}
-            <div className="flex items-end gap-1 h-52 overflow-x-auto">
-                {pts.map(m => (
-                    <div key={m.clave} className={cn('flex flex-col items-center gap-1 flex-1', a.serie.porDia ? 'min-w-[16px]' : 'min-w-[40px]')}>
+            {/* En el móvil la gráfica no cabe entera: empieza enseñando los meses más recientes (truco rtl, sin JavaScript) */}
+            <div className="flex items-end gap-1 h-52 overflow-x-auto [direction:rtl]">
+                {[...pts].reverse().map(m => (
+                    <div key={m.clave} className={cn('flex flex-col items-center gap-1 flex-1 [direction:ltr]', a.serie.porDia ? 'min-w-[16px]' : 'min-w-[40px]')}>
                         <div className="flex items-end gap-px h-44 w-full justify-center">
                             <div className="w-full max-w-[10px] rounded-t bg-primary" style={{ height: `${(m.facturado / max) * 100}%` }} title={`Facturado ${formatCurrency(m.facturado)}`} />
                             <div className="w-full max-w-[10px] rounded-t bg-emerald-500" style={{ height: `${(m.cobrado / max) * 100}%` }} title={`Cobrado ${formatCurrency(m.cobrado)}`} />

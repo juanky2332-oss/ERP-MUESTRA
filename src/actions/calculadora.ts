@@ -146,7 +146,7 @@ export async function guardarCalculo(datos: {
     precioUnidad: number
     cantidad: number
     descripcionLinea: string
-    crearPresupuesto?: { clienteId: string; ivaPct?: number } | null
+    crearPresupuesto?: { clienteId: string; ivaPct?: number; lineas?: { descripcion: string; cantidad: number; precio_unitario: number }[]; titulo?: string } | null
     anadirCatalogo?: boolean
 }) {
     try {
@@ -159,7 +159,17 @@ export async function guardarCalculo(datos: {
             const { data: c } = await ctx.supabase.from('contactos').select('*').eq('id', datos.crearPresupuesto.clienteId).maybeSingle()
             if (!c) throw new Error('Cliente no encontrado')
             const iva = datos.crearPresupuesto.ivaPct ?? 21
-            const base = Math.round(datos.precioUnidad * datos.cantidad * 100) / 100
+            // Desglosado (desde la calculadora): cada línea con su precio; se recalcula aquí, no nos fiamos del navegador
+            const r2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100
+            const pedidas = Array.isArray(datos.crearPresupuesto.lineas) ? datos.crearPresupuesto.lineas.slice(0, 100) : null
+            const lineas = pedidas?.length
+                ? pedidas.map(l => {
+                    const cantidad = Number(l.cantidad), precio = Number(l.precio_unitario)
+                    if (!String(l.descripcion || '').trim() || !(cantidad > 0) || !(precio >= 0) || !Number.isFinite(cantidad * precio)) throw new Error('Hay una línea del desglose sin datos válidos')
+                    return { descripcion: String(l.descripcion).trim().slice(0, 500), cantidad, precio_unitario: r2(precio), importe: r2(cantidad * precio) }
+                })
+                : [{ descripcion: datos.descripcionLinea, cantidad: datos.cantidad, precio_unitario: datos.precioUnidad, importe: r2(datos.precioUnidad * datos.cantidad) }]
+            const base = r2(lineas.reduce((a, l) => a + l.importe, 0))
             const ivaImporte = Math.round(base * iva) / 100
             const { data: emp } = await ctx.supabase.from('empresas').select('condiciones_presupuesto').eq('id', ctx.empresaId).maybeSingle()
             const r = await createDocument({
@@ -167,9 +177,9 @@ export async function guardarCalculo(datos: {
                 fecha_validez: sumarDias(hoyISO(), 30),
                 cliente_id: c.id, cliente_razon_social: c.razon_social, cliente_cif: c.cif, cliente_direccion: c.direccion,
                 cliente_telefono: c.telefono, cliente_email: c.email, cliente_codigo_postal: c.codigo_postal, cliente_ciudad: c.ciudad, cliente_provincia: c.provincia,
-                lineas: [{ descripcion: datos.descripcionLinea, cantidad: datos.cantidad, precio_unitario: datos.precioUnidad, importe: base }],
+                lineas,
                 subtotal: base, base_imponible: base, iva_porcentaje: iva, iva_importe: ivaImporte, total: Math.round((base + ivaImporte) * 100) / 100,
-                observaciones: emp?.condiciones_presupuesto || null,
+                observaciones: [pedidas?.length && datos.crearPresupuesto.titulo?.trim() ? `Trabajo: ${datos.crearPresupuesto.titulo.trim().slice(0, 200)}` : '', emp?.condiciones_presupuesto || ''].filter(Boolean).join('\n\n') || null,
                 estado: 'borrador',
             }, 'presupuesto')
             if (!r.success) throw new Error((r.error as any)?.message || 'No se pudo crear el presupuesto')

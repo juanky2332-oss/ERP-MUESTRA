@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ClientCombobox } from '@/components/contacts/client-combobox'
 import { formatCurrency } from '@/lib/utils'
-import { calcularTrabajo, descripcionTrabajo, type EntradaTrabajo } from '@/lib/calculadora/trabajo'
+import { calcularTrabajo, descripcionTrabajo, lineasPresupuesto, type EntradaTrabajo, type ModoPresupuesto } from '@/lib/calculadora/trabajo'
 
 // Mientras se escribe, los números van como texto (para poder poner «2,5»)
 type Num = string | number
@@ -45,6 +45,10 @@ export function CosteTrabajo({ datos, cargarEntrada, onGuardado }: { datos: any;
     const [dialogo, setDialogo] = useState(false)
     const [clienteId, setClienteId] = useState('')
     const [guardando, setGuardando] = useState(false)
+    // Cómo sale en el presupuesto: todo en una línea o cada cosa en la suya (se recuerda la elección)
+    const [modoDoc, setModoDoc] = useState<ModoPresupuesto>('unificado')
+    useEffect(() => { try { const m = localStorage.getItem('erp-calc-modo'); if (m === 'desglosado' || m === 'unificado') setModoDoc(m) } catch { /* nada */ } }, [])
+    const elegirModo = (m: ModoPresupuesto) => { setModoDoc(m); try { localStorage.setItem('erp-calc-modo', m) } catch { /* nada */ } }
 
     useEffect(() => {
         if (!cargarEntrada) return
@@ -61,7 +65,8 @@ export function CosteTrabajo({ datos, cargarEntrada, onGuardado }: { datos: any;
     }), [nombre, unidades, materiales, horas, otros, margen])
     const r = useMemo(() => calcularTrabajo(entrada), [entrada])
     const descripcion = descManual ?? descripcionTrabajo(entrada)
-    const totalConIva = r.precio * (1 + num(iva) / 100)
+    const doc = useMemo(() => lineasPresupuesto(entrada, modoDoc, descripcion), [entrada, modoDoc, descripcion])
+    const totalConIva = doc.base * (1 + num(iva) / 100)
 
     const guardar = async (modo: 'historial' | 'presupuesto' | 'catalogo') => {
         if (r.coste <= 0) return toast.error('Añade algún material, horas u otro coste.')
@@ -70,7 +75,7 @@ export function CosteTrabajo({ datos, cargarEntrada, onGuardado }: { datos: any;
         const res = await guardarCalculo({
             nombre, entrada, resultado: { ...r, costeUnidad: r.costeUnidad }, precioUnidad: r.precioUnidad, cantidad: entrada.unidades,
             descripcionLinea: descripcion,
-            crearPresupuesto: modo === 'presupuesto' ? { clienteId, ivaPct: num(iva) } : null,
+            crearPresupuesto: modo === 'presupuesto' ? { clienteId, ivaPct: num(iva), ...(modoDoc === 'desglosado' ? { lineas: doc.lineas, titulo: nombre } : {}) } : null,
             anadirCatalogo: modo === 'catalogo',
         })
         setGuardando(false)
@@ -171,13 +176,7 @@ export function CosteTrabajo({ datos, cargarEntrada, onGuardado }: { datos: any;
                         <Button variant="outline" onClick={() => guardar('catalogo')} disabled={guardando}><Package className="h-4 w-4 mr-1" /> Al catálogo</Button>
                         <Button variant="outline" onClick={() => guardar('historial')} disabled={guardando}><Save className="h-4 w-4 mr-1" /> Guardar</Button>
                     </div>
-                    <div>
-                        <div className="flex items-center justify-between">
-                            <Label className="text-xs text-muted-foreground">Texto para el presupuesto (sin costes ni margen)</Label>
-                            {descManual !== null && <button className="text-[11px] font-semibold text-primary" onClick={() => setDescManual(null)}>Restablecer</button>}
-                        </div>
-                        <Textarea value={descripcion} onChange={e => setDescManual(e.target.value)} rows={4} className="mt-1 text-sm" />
-                    </div>
+                    <ModoYVista modo={modoDoc} onModo={elegirModo} lineas={doc.lineas} descripcion={descripcion} onDescripcion={setDescManual} manual={descManual !== null} onRestablecer={() => setDescManual(null)} />
                 </div>
             </div>
 
@@ -189,15 +188,62 @@ export function CosteTrabajo({ datos, cargarEntrada, onGuardado }: { datos: any;
                     </DialogHeader>
                     <div className="space-y-3">
                         <div><Label className="text-xs">Cliente</Label><div className="mt-1"><ClientCombobox value={clienteId} onChange={v => setClienteId(v)} /></div></div>
-                        <Textarea value={descripcion} onChange={e => setDescManual(e.target.value)} rows={5} className="text-sm" />
-                        <div className="rounded-lg bg-muted p-3 text-sm">{entrada.unidades} × {formatCurrency(r.precioUnidad)} = <b>{formatCurrency(r.precio)}</b> + IVA {iva}% = <b>{formatCurrency(totalConIva)}</b></div>
+                        <ModoYVista modo={modoDoc} onModo={elegirModo} lineas={doc.lineas} descripcion={descripcion} onDescripcion={setDescManual} manual={descManual !== null} onRestablecer={() => setDescManual(null)} />
+                        <div className="rounded-lg bg-muted p-3 text-sm">Base <b className="tabular-nums">{formatCurrency(doc.base)}</b> + IVA {iva}% = <b className="tabular-nums">{formatCurrency(totalConIva)}</b></div>
                         <div className="flex justify-end gap-2">
                             <Button variant="outline" onClick={() => setDialogo(false)}>Cancelar</Button>
-                            <Button onClick={() => guardar('presupuesto')} disabled={guardando || !clienteId || !descripcion.trim()}>{guardando && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Crear presupuesto</Button>
+                            <Button onClick={() => guardar('presupuesto')} disabled={guardando || !clienteId || (modoDoc === 'unificado' ? !descripcion.trim() : !doc.lineas.length)}>{guardando && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Crear presupuesto</Button>
                         </div>
                     </div>
                 </DialogContent>
             </Dialog>
+        </div>
+    )
+}
+
+/** Elegir cómo sale en el presupuesto y ver exactamente las líneas que verá el cliente (sin costes ni margen). */
+function ModoYVista({ modo, onModo, lineas, descripcion, onDescripcion, manual, onRestablecer }: {
+    modo: ModoPresupuesto; onModo: (m: ModoPresupuesto) => void; lineas: { descripcion: string; cantidad: number; precio_unitario: number; importe: number }[]
+    descripcion: string; onDescripcion: (t: string) => void; manual: boolean; onRestablecer: () => void
+}) {
+    return (
+        <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">Cómo sale en el presupuesto</Label>
+            <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                {([['unificado', 'Todo en una línea'], ['desglosado', 'Desglosado']] as const).map(([m, t]) => (
+                    <button key={m} type="button" role="radio" aria-checked={modo === m} onClick={() => onModo(m)} data-testid={`modo-${m}`}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all duration-200 ${modo === m ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t}</button>
+                ))}
+            </div>
+            {modo === 'unificado' ? (
+                <div>
+                    <div className="flex items-center justify-between">
+                        <p className="text-[11px] text-muted-foreground">Texto de la línea (lo puedes cambiar)</p>
+                        {manual && <button className="text-[11px] font-semibold text-primary" onClick={onRestablecer}>Restablecer</button>}
+                    </div>
+                    <Textarea value={descripcion} onChange={e => onDescripcion(e.target.value)} rows={4} className="mt-1 text-sm" />
+                </div>
+            ) : (
+                <div className="rounded-xl border overflow-hidden" data-testid="vista-desglose">
+                    <table className="w-full text-xs">
+                        <thead className="bg-muted/60 text-muted-foreground">
+                            <tr><th className="text-left font-semibold px-2.5 py-1.5">Concepto</th><th className="text-right font-semibold px-2 py-1.5">Cant.</th><th className="text-right font-semibold px-2 py-1.5">Precio</th><th className="text-right font-semibold px-2.5 py-1.5">Importe</th></tr>
+                        </thead>
+                        <tbody className="divide-y">
+                            {lineas.length === 0 && <tr><td colSpan={4} className="px-2.5 py-3 text-center text-muted-foreground">Añade material, horas u otros costes.</td></tr>}
+                            {lineas.map((l, i) => (
+                                <tr key={i}>
+                                    <td className="px-2.5 py-1.5">{l.descripcion}</td>
+                                    <td className="px-2 py-1.5 text-right tabular-nums">{l.cantidad.toLocaleString('es-ES')}</td>
+                                    <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{formatCurrency(l.precio_unitario)}</td>
+                                    <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold whitespace-nowrap">{formatCurrency(l.importe)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    <p className="px-2.5 py-1.5 text-[11px] text-muted-foreground bg-muted/30">Tu margen va repartido dentro de cada precio. El nombre del trabajo sale en las observaciones.</p>
+                </div>
+            )}
         </div>
     )
 }

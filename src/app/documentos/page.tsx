@@ -48,6 +48,9 @@ export default function DocumentosPage() {
     const [exportando, setExportando] = useState(false)
     const [verAjustes, setVerAjustes] = useState(false)
     const input = useRef<HTMLInputElement>(null)
+    // Solo en el navegador (si se mira al pintar en el servidor, la página no casa y falla al abrirla)
+    const [puedeCarpeta, setPuedeCarpeta] = useState(false)
+    useEffect(() => { setPuedeCarpeta(soportado()) }, [])
 
     const cargar = () => getDocumentosIA().then((r) => (r.success ? (setDocs(r.data.docs), setAjustes(r.data.ajustes)) : setError(r.error)))
     useEffect(() => { cargar() }, [])
@@ -190,7 +193,7 @@ export default function DocumentosPage() {
                 <div className="mb-3 flex flex-wrap gap-2">
                     <Boton tipo="primario" onClick={() => descargar(listado(visibles), `Listado gestoria ${nombreLote}.csv`)} disabled={!visibles.length}><FileText className="h-4 w-4" /> Listado para la gestoría</Boton>
                     <Boton onClick={exportarZip} disabled={exportando || !visibles.length}>{exportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} ZIP con las carpetas</Boton>
-                    {soportado() && <Boton onClick={aCarpeta} disabled={exportando || !visibles.length}><FolderDown className="h-4 w-4" /> Guardar en una carpeta de mi ordenador</Boton>}
+                    {puedeCarpeta && <Boton onClick={aCarpeta} disabled={exportando || !visibles.length}><FolderDown className="h-4 w-4" /> Guardar en una carpeta de mi ordenador</Boton>}
                 </div>
                 {!docs ? <div className="h-40 animate-pulse rounded-xl bg-muted" /> : !visibles.length ? (
                     <p className="py-8 text-center text-sm text-muted-foreground">Aún no hay documentos aquí. Sube el primero arriba.</p>

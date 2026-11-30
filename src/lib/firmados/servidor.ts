@@ -1,4 +1,5 @@
 import 'server-only'
+import { MODELO_TEXTO_BARATO, opcionesModelo } from '@/lib/ai/modelo'
 import OpenAI from 'openai'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import type { Contexto } from '@/lib/auth'
@@ -89,13 +90,13 @@ export async function leerDocumentoFirmado(ctx: Pick<Contexto, 'supabase' | 'emp
         ? [{ type: 'file', file: { filename: 'documento.pdf', file_data: `data:application/pdf;base64,${buffer.toString('base64')}` } }]
         : [{ type: 'image_url', image_url: { url: `data:${contentType || 'image/jpeg'};base64,${buffer.toString('base64')}` } }]
     const r = await client.chat.completions.create({
-        model: process.env.OPENAI_MODEL_OCR || 'gpt-4o',
+        model: process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO,
         messages: [
             { role: 'system', content: PROMPT(empresa) },
             { role: 'user', content: [...contenido, { type: 'text', text: 'Lee este documento firmado.' }] as any },
         ],
         response_format: { type: 'json_object' },
-        max_tokens: 1500,
+        ...(opcionesModelo(process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO, { maxTokens: 1500 }) as any),
     })
     const d = JSON.parse(r.choices[0].message.content || '{}')
     const tipo: TipoFirmado = ['albaran', 'parte_trabajo', 'recepcion_material', 'otro'].includes(d.tipo) ? d.tipo : 'albaran'
@@ -339,6 +340,9 @@ export async function dossierFactura(ctx: Contexto, facturaId: string): Promise<
     const { data: docsFactura } = await ctx.supabase.from('albaranes_firmados').select('*').eq('factura_id', facturaId)
     const { data: docsAlb } = ids.length ? await ctx.supabase.from('albaranes_firmados').select('*').in('albaran_id', ids) : { data: [] as any[] }
     const firmados = [...new Map([...(docsFactura || []), ...(docsAlb || [])].map((d: any) => [d.id, d])).values()]
+    // Presupuesto(s) de origen: el de la factura y los de sus albaranes
+    const presIds = [...new Set([f.presupuesto_id, ...albaranes.map((a: any) => a.presupuesto_id)].filter(Boolean).map(String))]
+    const { data: presupuestos } = presIds.length ? await ctx.supabase.from('presupuestos').select('*').in('id', presIds) : { data: [] as any[] }
 
     const salida = await PDFDocument.create()
     const fuente = await salida.embedFont(StandardFonts.Helvetica)
@@ -350,22 +354,29 @@ export async function dossierFactura(ctx: Contexto, facturaId: string): Promise<
     let y = 780
     portada.drawText(txt(`Expediente de la factura ${f.numero}`), { x: 50, y, size: 20, font: negrita }); y -= 26
     portada.drawText(txt(`${f.cliente_razon_social || ''} · ${fechaES(f.fecha)} · ${Number(f.total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })} EUR`), { x: 50, y, size: 11, font: fuente }); y -= 34
-    const linea = (t: string, ok?: boolean) => {
-        if (ok !== undefined) portada.drawText(ok ? 'OK' : '!!', { x: 50, y, size: 10, font: negrita, color: ok ? rgb(0.05, 0.55, 0.3) : rgb(0.8, 0.2, 0.1) })
-        portada.drawText(txt(t).slice(0, 95), { x: 75, y, size: 10.5, font: fuente }); y -= 18
+    // Índice limpio (30-11-2026): los documentos que lleva el expediente, en el orden en que van.
+    // La firma solo se indica cuando la hay: no siempre hace falta y un «sin firma» queda mal delante del cliente.
+    const linea = (t: string, detalle?: string) => {
+        portada.drawText('-', { x: 52, y, size: 10.5, font: negrita, color: rgb(0.6, 0.1, 0.9) })
+        portada.drawText(txt(t).slice(0, 80), { x: 66, y, size: 10.5, font: negrita })
+        if (detalle) portada.drawText(txt(detalle).slice(0, 70), { x: 66 + negrita.widthOfTextAtSize(txt(t).slice(0, 80), 10.5) + 6, y, size: 10, font: fuente, color: rgb(0.35, 0.35, 0.4) })
+        y -= 18
     }
     portada.drawText('Contenido', { x: 50, y, size: 13, font: negrita }); y -= 22
-    linea(`Factura ${f.numero}`, true)
+    linea(`Factura ${f.numero}`, `${fechaES(f.fecha)} · ${Number(f.total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })} EUR`)
     for (const a of albaranes) {
         const docs = firmados.filter(d => d.albaran_id === a.id)
-        linea(`Albarán ${a.numero} (${fechaES(a.fecha)}) · ${docs.length ? `firmado${a.firmado_por ? ' por ' + a.firmado_por : ''} ${fechaES(a.firmado_at)}` : 'SIN FIRMA'}`, docs.length > 0)
+        linea(`Albarán ${a.numero}`, `${fechaES(a.fecha)}${docs.length ? ` · firmado${a.firmado_por ? ' por ' + a.firmado_por : ''}${a.firmado_at ? ' el ' + fechaES(a.firmado_at) : ''}` : ''}`)
     }
     for (const d of firmados.filter(d => !d.albaran_id || !ids.includes(d.albaran_id))) {
-        linea(`${etiquetaTipo(d.tipo)} ${d.numero_documento || ''} firmado${d.firmante_nombre ? ' por ' + d.firmante_nombre : ''} ${fechaES(d.fecha_documento || d.created_at)}`, d.firmado !== false)
+        linea(`${etiquetaTipo(d.tipo)} ${d.numero_documento || ''}`.trim(), `firmado${d.firmante_nombre ? ' por ' + d.firmante_nombre : ''} · ${fechaES(d.fecha_documento || d.created_at)}`)
     }
+    for (const pr of presupuestos || []) linea(`Presupuesto ${pr.numero}`, fechaES(pr.fecha))
     const incid = firmados.filter(d => d.con_incidencias)
-    if (incid.length) { y -= 8; portada.drawText('Incidencias anotadas por el cliente', { x: 50, y, size: 12, font: negrita, color: rgb(0.8, 0.2, 0.1) }); y -= 18; for (const d of incid) linea(`${d.numero_documento || etiquetaTipo(d.tipo)}: ${d.incidencias}`) }
-    if (!firmados.length) { y -= 8; linea('Esta factura todavía no tiene ningún albarán o parte firmado unido.', false) }
+    if (incid.length) {
+        y -= 8; portada.drawText('Incidencias anotadas por el cliente', { x: 50, y, size: 12, font: negrita, color: rgb(0.8, 0.2, 0.1) }); y -= 18
+        for (const d of incid) { portada.drawText(txt(`${d.numero_documento || etiquetaTipo(d.tipo)}: ${d.incidencias}`).slice(0, 95), { x: 66, y, size: 10, font: fuente }); y -= 16 }
+    }
     portada.drawText(txt(`Generado el ${new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })} por ${ctx.nombre}`), { x: 50, y: 40, size: 8, font: fuente, color: rgb(0.5, 0.5, 0.5) })
 
     const anexarPdf = async (bytes: Uint8Array | Buffer) => {
@@ -378,6 +389,7 @@ export async function dossierFactura(ctx: Contexto, facturaId: string): Promise<
         for (const d of firmados.filter(x => x.albaran_id === a.id)) await anexarFirmado(d)
     }
     for (const d of firmados.filter(d => !d.albaran_id || !ids.includes(d.albaran_id))) await anexarFirmado(d)
+    for (const pr of presupuestos || []) await anexarPdf(await pdfDeDocumento(pr, 'presupuesto', ctx))
 
     async function anexarFirmado(d: any) {
         try {

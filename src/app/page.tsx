@@ -77,7 +77,10 @@ async function getStats(monthFilter: string | undefined) {
   const totalAlbaranesFirmados = filteredAlbaranesFirmados.reduce((acc: number, curr: any) => acc + (Number(curr.total) || 0), 0)
   // Resultado como en Informes: bases sin IVA (el IVA no es beneficio: se ingresa a Hacienda)
   const baseDe = (d: any) => d.base_imponible != null ? Number(d.base_imponible) || 0 : (Number(d.total) || 0) - (Number(d.iva_importe) || 0)
-  const netProfit = filteredFacturas.reduce((a: number, f: any) => a + baseDe(f), 0) - filteredGastos.reduce((a: number, g: any) => a + baseDe(g), 0)
+  // Sin filtro de mes: el resultado es el del año en curso (lo que interesa a diario, no el acumulado de siempre)
+  const anio = hoy.slice(0, 4)
+  const delPeriodo = (d: any) => (startDate ? true : String(d.fecha || '').startsWith(anio))
+  const netProfit = filteredFacturas.filter(delPeriodo).reduce((a: number, f: any) => a + baseDe(f), 0) - filteredGastos.filter(delPeriodo).reduce((a: number, g: any) => a + baseDe(g), 0)
 
   // ---- Cobros: todo sale del motor de cobros (pagos parciales incluidos) ----
   const totalPendienteCobro = rc.pendienteTotal
@@ -113,7 +116,7 @@ async function getStats(monthFilter: string | undefined) {
       gasto: filteredGastos.length,
       albaranFirmado: filteredAlbaranesFirmados.length
     },
-    financials: { income: totalFacturado, expenses: totalGastos, profit: netProfit },
+    financials: { income: totalFacturado, expenses: totalGastos, profit: netProfit, etiqueta: startDate ? 'Resultado del mes (sin IVA)' : `Resultado ${anio} (sin IVA)` },
     chartData: { facturas: facturas || [], gastos: gastos || [] },
     historial: historial || [],
     cobros: {
@@ -141,7 +144,8 @@ async function getStats(monthFilter: string | undefined) {
 }
 
 function greeting() {
-  const hour = new Date().getHours()
+  // La hora de Madrid (el servidor va en hora universal)
+  const hour = Number(new Date().toLocaleString('es-ES', { hour: 'numeric', hour12: false, timeZone: 'Europe/Madrid' }))
   if (hour < 6) return "Buenas noches"
   if (hour < 13) return "Buenos días"
   if (hour < 20) return "Buenas tardes"
@@ -156,7 +160,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const hasUrgent = stats.cobros.vencidasCount > 0
 
   return (
-    <div className="space-y-10 pb-20">
+    <div className="space-y-8 md:space-y-10 pb-6">
       {/* Cabecera "Control de hoy" */}
       <div className="flex flex-col gap-5">
         <div>
@@ -193,7 +197,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* KPIs principales */}
       {stats.eco && (
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 md:gap-4 grid-cols-2 md:grid-cols-4 escalonado">
           <KpiCard title="Facturado este mes" value={formatCurrency(stats.cobros.facturadoEsteMes)} icon={FileInput} href="/facturas" scheme="blue" />
           <KpiCard title="Cobrado este mes" value={formatCurrency(stats.cobros.cobradoEsteMes)} icon={TrendingUp} href="/cobros" scheme="green" />
           <KpiCard title="Pendiente de cobro" value={formatCurrency(stats.cobros.pendiente)} icon={Wallet} href="/cobros" scheme="orange" />
@@ -315,20 +319,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* Chart & Insights Section (solo con permisos económicos) */}
       {stats.eco && (
-      <div className="metric-card bg-card shadow-xl shadow-slate-200/20 dark:shadow-none overflow-hidden group">
-        <div className="flex flex-row justify-between items-center mb-10">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-slate-900 dark:bg-slate-800 flex items-center justify-center text-white shadow-lg">
-              <Activity className="h-6 w-6" />
+      <div className="metric-card bg-card overflow-hidden group">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 md:mb-10">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="h-11 w-11 md:h-12 md:w-12 shrink-0 rounded-2xl degradado flex items-center justify-center text-white shadow-lg shadow-primary/30">
+              <Activity className="h-5 w-5 md:h-6 md:w-6" />
             </div>
             <div>
               <h3 className="text-lg md:text-xl font-extrabold text-foreground tracking-tight">Evolución de Tesorería</h3>
-              <p className="text-xs md:text-sm font-medium text-muted-foreground mt-0.5">Ingresos vs Gastos acumulados</p>
+              <p className="text-xs md:text-sm font-medium text-muted-foreground mt-0.5">Lo facturado, lo cobrado y los gastos</p>
             </div>
           </div>
 
-          <div className="bg-muted px-6 py-4 rounded-2xl border border-border text-right">
-            <span className="text-[10px] font-bold uppercase tracking-widest block mb-1 opacity-60">Resultado (sin IVA)</span>
+          <div className="bg-muted px-4 py-3 md:px-6 md:py-4 rounded-2xl border border-border sm:text-right">
+            <span className="text-[10px] font-bold uppercase tracking-widest block mb-1 opacity-60">{stats.financials.etiqueta}</span>
             <MoneyDisplay value={stats.financials.profit} tone="auto" size="lg" />
           </div>
         </div>
@@ -345,77 +349,46 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h3 className="text-lg md:text-xl font-extrabold text-foreground tracking-tight">Actividad reciente</h3>
         </div>
 
-        <div className="bg-card rounded-3xl border border-border shadow-2xl shadow-slate-200/10 dark:shadow-none overflow-hidden">
-          <div className="min-w-full overflow-x-auto">
-            <table className="w-full text-sm text-left align-middle">
-              <thead>
-                <tr className="bg-muted/50 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground border-b border-border">
-                  <th className="px-8 py-5">Identificador</th>
-                  <th className="px-8 py-5">Entidad / Cliente</th>
-                  <th className="px-8 py-5">Documento</th>
-                  <th className="px-8 py-5">Cronología</th>
-                  <th className="px-8 py-5 text-right">Canal</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {stats.historial.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-8 py-20 text-center">
-                      <div className="flex flex-col items-center gap-2 opacity-30">
-                        <Mail className="h-12 w-12" />
-                        <p className="font-bold uppercase tracking-widest text-[10px]">No hay actividad reciente</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  stats.historial.map((entry: any) => {
-                    const tipo = entry.tipo_documento?.toUpperCase()
-                    const isFactura = tipo?.includes('FACTURA')
-                    const isPresupuesto = tipo?.includes('PRESUPUESTO')
-
-                    return (
-                      <tr key={entry.id} className="hover:bg-muted/50 transition-colors group">
-                        <td className="px-8 py-6">
-                          <span className={cn(
-                            "px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest border shadow-sm uppercase",
-                            isFactura ? "bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900" :
-                              isPresupuesto ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900" :
-                                "bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900"
-                          )}>
-                            {entry.tipo_documento}
-                          </span>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="flex flex-col">
-                            <span className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
-                              {entry.destinatario || entry.usuario_nombre || 'Desconocido'}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-8 py-6">
-                          <span className="font-mono text-xs font-bold text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                            {entry.numero_documento || 'ID: ' + entry.id.slice(0, 8)}
-                          </span>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="flex items-center gap-2 text-muted-foreground font-medium whitespace-nowrap">
-                            <Clock className="h-3.5 w-3.5 opacity-50" />
-                            {format(new Date(entry.created_at), "dd MMM yyyy, HH:mm", { locale: es })}
-                          </div>
-                        </td>
-                        <td className="px-8 py-6 text-right">
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
-                            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-                            ENVIADO
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+        <div className="bg-card rounded-2xl md:rounded-3xl border border-border overflow-hidden">
+          {stats.historial.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-14 text-muted-foreground">
+              <Mail className="h-10 w-10 opacity-40" />
+              <p className="font-bold text-sm">Aún no se ha enviado nada</p>
+              <p className="text-xs">Cuando mandes un presupuesto o una factura por correo, saldrá aquí.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border escalonado">
+              {stats.historial.map((entry: any) => {
+                const tipo = entry.tipo_documento?.toUpperCase()
+                const isFactura = tipo?.includes('FACTURA')
+                const isPresupuesto = tipo?.includes('PRESUPUESTO')
+                return (
+                  <li key={entry.id} className="flex items-center gap-3 md:gap-4 px-4 md:px-6 py-3.5 hover:bg-muted/40 transition-colors">
+                    <span className={cn(
+                      "shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black tracking-wider border uppercase",
+                      isFactura ? "bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900" :
+                        isPresupuesto ? "bg-violet-50 text-violet-700 border-violet-100 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-900" :
+                          "bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900"
+                    )}>
+                      {entry.tipo_documento}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-foreground truncate">
+                        {entry.numero_documento || 'Documento'} <span className="font-medium text-muted-foreground">→ {entry.destinatario || entry.usuario_nombre || 'Desconocido'}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                        <Clock className="h-3 w-3 opacity-60" />
+                        {new Date(entry.created_at).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
+                      </p>
+                    </div>
+                    <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Enviado
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 
 export type SearchResult = {
     id: string
-    type: 'presupuesto' | 'albaran' | 'factura' | 'gasto' | 'albaran_firmado'
+    type: 'presupuesto' | 'albaran' | 'factura' | 'gasto' | 'albaran_firmado' | 'cliente'
     numero: string
     date: string
     client: string
@@ -17,7 +17,10 @@ export async function searchGlobal(query: string): Promise<SearchResult[]> {
     if (!query || query.length < 2) return []
 
     const supabase = await createClient()
-    const searchTerm = `%${query}%`
+    // Fuera comas, paréntesis y comodines: romperían el filtro «or» de la consulta
+    const limpio = query.replace(/[,()%*\\]/g, ' ').trim().slice(0, 60)
+    if (limpio.length < 2) return []
+    const searchTerm = `%${limpio}%`
 
     // Parallel queries with Error Handling (Promise.allSettled)
     const resultsPromises = [
@@ -43,11 +46,17 @@ export async function searchGlobal(query: string): Promise<SearchResult[]> {
             .then(res => ({ type: 'factura', ...res })),
 
         supabase.from('gastos')
-            .select('id, fecha, proveedor, importe, concepto')
-            .or(`proveedor.ilike.${searchTerm},concepto.ilike.${searchTerm}`)
+            .select('id, fecha, proveedor, total, importe, concepto, numero')
+            .or(`proveedor.ilike.${searchTerm},concepto.ilike.${searchTerm},numero.ilike.${searchTerm}`)
             .order('fecha', { ascending: false })
             .limit(5)
-            .then(res => ({ type: 'gasto', ...res }))
+            .then(res => ({ type: 'gasto', ...res })),
+
+        supabase.from('contactos')
+            .select('id, razon_social, cif, ciudad, telefono')
+            .or(`razon_social.ilike.${searchTerm},cif.ilike.${searchTerm},telefono.ilike.${searchTerm},email.ilike.${searchTerm}`)
+            .limit(5)
+            .then(res => ({ type: 'cliente', ...res })),
     ]
 
     const outcomes = await Promise.allSettled(resultsPromises)
@@ -97,11 +106,22 @@ export async function searchGlobal(query: string): Promise<SearchResult[]> {
                     data.forEach((g: any) => results.push({
                         id: g.id,
                         type: 'gasto',
-                        numero: 'GASTO',
+                        numero: g.numero || 'Gasto',
                         date: g.fecha,
                         client: g.proveedor,
-                        total: g.importe,
-                        url: `/gastos?q=${encodeURIComponent(g.proveedor || "")}`
+                        total: Number(g.total ?? g.importe) || 0,
+                        url: `/gastos?q=${encodeURIComponent(g.proveedor || g.numero || "")}`
+                    }))
+                } else if (type === 'cliente') {
+                    data.forEach((c: any) => results.push({
+                        id: c.id,
+                        type: 'cliente',
+                        numero: c.razon_social,
+                        date: '9999-12-31',
+                        client: c.razon_social,
+                        total: 0,
+                        url: `/contactos?ficha=${c.id}`,
+                        reference: [c.cif, c.ciudad].filter(Boolean).join(' · ')
                     }))
                 }
             } else if (error) {

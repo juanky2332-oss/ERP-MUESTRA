@@ -186,17 +186,49 @@ export default function GastosPage() {
         }
     }
 
+    // Estado y acciones de cada fila: los usan la tabla (ordenador) y las tarjetas (móvil)
+    const accionesDe = (gasto: any) => (
+        <>
+                                            <div className="flex justify-center gap-1">
+                                                <DocumentPreviewModal
+                                                    document={gasto}
+                                                    type="gasto"
+                                                    url={gasto.factura_url}
+                                                    title={`Gasto ${gasto.numero || ''}`}
+                                                />
+                                                <ExpenseEditDialog
+                                                    gasto={gasto}
+                                                    proveedores={proveedores}
+                                                    isSaving={updateExpense.isPending}
+                                                    onSave={(data) => updateExpense.mutateAsync(data)}
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                                                    onClick={() => {
+                                                        if (confirm('¿Eliminar gasto?')) {
+                                                            deleteExpense.mutate(gasto.id)
+                                                        }
+                                                    }}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+        </>
+    )
+
     return (
-        <div className="space-y-6 max-w-[1600px] w-full mx-auto px-6 py-8 animate-in fade-in duration-500">
+        <div className="space-y-6 w-full">
             {/* Header Section */}
             <div className="flex flex-col gap-6">
-                <div className="flex justify-between items-start">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Gastos</h1>
-                        <p className="text-slate-500 mt-1">Control de gastos y proveedores</p>
+                        <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">Gastos</h1>
+                        <p className="text-muted-foreground mt-1">Control de gastos y proveedores</p>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                         <GlobalDateSelector />
 
                         {/* Action Buttons */}
@@ -298,7 +330,7 @@ export default function GastosPage() {
                 </div>
 
                 {/* Metrics Section */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="tira-kpi md:grid md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
                         <div className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <h3 className="tracking-tight text-sm font-medium text-slate-500">
@@ -345,11 +377,11 @@ export default function GastosPage() {
 
             {/* Filtros */}
             <Card className="p-4 border-slate-200/60 shadow-sm">
-                <div className="flex flex-wrap items-end gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4">
                     <div className="grid gap-1.5">
                         <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Categoría</Label>
                         <Select value={categoriaFiltro} onValueChange={(v) => cambiarFiltro(() => setCategoriaFiltro(v))}>
-                            <SelectTrigger className="w-[200px] h-9 text-xs font-bold rounded-lg"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="w-full sm:w-[200px] h-9 text-xs font-bold rounded-lg"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">Todas las categorías</SelectItem>
                                 <SelectItem value="__sin__">⚠️ Sin clasificar</SelectItem>
@@ -360,7 +392,7 @@ export default function GastosPage() {
                     <div className="grid gap-1.5">
                         <Label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Proveedor</Label>
                         <Select value={proveedorFiltro} onValueChange={(v) => cambiarFiltro(() => setProveedorFiltro(v))}>
-                            <SelectTrigger className="w-[260px] h-9 text-xs font-bold bg-white border-slate-200 text-slate-700 rounded-lg">
+                            <SelectTrigger className="w-full sm:w-[260px] h-9 text-xs font-bold bg-white border-slate-200 text-slate-700 rounded-lg">
                                 <SelectValue placeholder="Todos los proveedores" />
                             </SelectTrigger>
                             <SelectContent className="max-h-[320px]">
@@ -383,7 +415,7 @@ export default function GastosPage() {
                             type="date"
                             value={fechaDesde}
                             onChange={e => cambiarFiltro(() => setFechaDesde(e.target.value))}
-                            className="w-[160px] h-9 text-xs font-medium bg-white border-slate-200 rounded-lg"
+                            className="w-full sm:w-[160px] h-9 text-xs font-medium bg-white border-slate-200 rounded-lg"
                         />
                     </div>
 
@@ -394,15 +426,15 @@ export default function GastosPage() {
                             type="date"
                             value={fechaHasta}
                             onChange={e => cambiarFiltro(() => setFechaHasta(e.target.value))}
-                            className="w-[160px] h-9 text-xs font-medium bg-white border-slate-200 rounded-lg"
+                            className="w-full sm:w-[160px] h-9 text-xs font-medium bg-white border-slate-200 rounded-lg"
                         />
                     </div>
 
-                    <div className="relative">
+                    <div className="relative col-span-2">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <Input
                             placeholder="Buscar gasto..."
-                            className="pl-9 w-[280px] h-9 bg-white border-slate-200 focus:border-rose-500 transition-all font-medium"
+                            className="pl-9 w-full sm:w-[280px] h-9 bg-white border-slate-200 focus:border-rose-500 transition-all font-medium"
                             value={search}
                             onChange={(e) => cambiarFiltro(() => setSearch(e.target.value))}
                         />
@@ -461,7 +493,32 @@ export default function GastosPage() {
             )}
 
             {/* Table */}
-            <div className="bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-hidden">
+{/* Móvil: tarjetas en vez de tabla (30-11-2026) */}
+                    <div className="lg:hidden space-y-3">
+                        {isLoading ? (
+                            Array.from({ length: 4 }).map((_, i) => <div key={i} className="esqueleto h-28 rounded-2xl" />)
+                        ) : (gastos || []).length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No hay gastos con este filtro.</div>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2 escalonado">
+                            {(gastos || []).map((gasto: any) => (
+                            <div key={gasto.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-extrabold text-foreground leading-tight truncate">{gasto.proveedor || 'Sin proveedor'}</p>
+                                        <p className="text-sm text-muted-foreground truncate mt-0.5">{gasto.numero || 'Sin número'}{gasto.descripcion ? ` · ${gasto.descripcion}` : ''}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{(() => { try { return gasto.fecha ? format(new Date(gasto.fecha), "d MMM yyyy", { locale: es }) : '' } catch { return '' } })()}</p>
+                                    </div>
+                                    <p className="font-extrabold tabular-nums shrink-0 text-rose-700 dark:text-rose-400">{formatCurrency(gasto.total)}</p>
+                                </div>
+                                <div className="mt-3 pt-3 border-t border-border flex justify-end [&>div]:flex-wrap [&>div]:justify-end">{accionesDe(gasto)}</div>
+                            </div>
+                            ))}
+                            </div>
+                        )}
+                    </div>
+
+            <div className="hidden lg:block bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-x-auto">
                 <Table>
                     <TableHeader className="bg-slate-50/80 backdrop-blur">
                         <TableRow className="hover:bg-transparent border-b border-slate-100">
@@ -489,7 +546,7 @@ export default function GastosPage() {
                                     onSort={(k, d) => setSortConfig({ key: k, direction: d })}
                                 />
                             </TableHead>
-                            <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden md:table-cell">Descripción</TableHead>
+                            <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden 2xl:table-cell">Descripción</TableHead>
                             <TableHead className="text-right w-[100px]">Base</TableHead>
                             <TableHead className="text-right w-[100px]">IVA</TableHead>
                             <TableHead className="text-right w-[120px]">
@@ -544,37 +601,12 @@ export default function GastosPage() {
                                                 )}
                                             </div>
                                         </TableCell>
-                                        <TableCell className="hidden md:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">{gasto.descripcion}</TableCell>
+                                        <TableCell className="hidden 2xl:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">{gasto.descripcion}</TableCell>
                                         <TableCell className="text-right py-4 text-xs font-medium text-slate-600">{formatCurrency(gasto.base_imponible)}</TableCell>
                                         <TableCell className="text-right py-4 text-xs font-medium text-slate-600">{formatCurrency(gasto.iva_importe)}</TableCell>
                                         <TableCell className="text-right py-4 pr-6 font-mono text-sm font-bold text-rose-700">{formatCurrency(gasto.total)}</TableCell>
                                         <TableCell className="py-4 text-center">
-                                            <div className="flex justify-center gap-1">
-                                                <DocumentPreviewModal
-                                                    document={gasto}
-                                                    type="gasto"
-                                                    url={gasto.factura_url}
-                                                    title={`Gasto ${gasto.numero || ''}`}
-                                                />
-                                                <ExpenseEditDialog
-                                                    gasto={gasto}
-                                                    proveedores={proveedores}
-                                                    isSaving={updateExpense.isPending}
-                                                    onSave={(data) => updateExpense.mutateAsync(data)}
-                                                />
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-8 w-8 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                                                    onClick={() => {
-                                                        if (confirm('¿Eliminar gasto?')) {
-                                                            deleteExpense.mutate(gasto.id)
-                                                        }
-                                                    }}
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
+                                            {accionesDe(gasto)}
                                         </TableCell>
                                     </TableRow>
                                 )

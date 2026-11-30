@@ -151,167 +151,9 @@ export default function FacturasPage() {
     )
     // ===== FIN NUEVO =====
 
-    return (
+    // Estado y acciones de cada fila: los usan la tabla (ordenador) y las tarjetas (móvil)
+    const accionesDe = (doc: any) => (
         <>
-            <div className="space-y-6 max-w-[1600px] w-full mx-auto px-6 py-8 animate-in fade-in duration-500">
-                {/* Header Section */}
-                <div className="flex flex-col gap-6">
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Facturas</h1>
-                            <p className="text-slate-500 mt-1">Emisión y control de facturación</p>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                            <GlobalDateSelector />
-                            <Link href="/facturas/new">
-                                <Button className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-600/20 transition-all hover:scale-105 active:scale-95 font-bold">
-                                    <Plus className="w-4 h-4 mr-2" />
-                                    Nueva Factura
-                                </Button>
-                            </Link>
-                        </div>
-                    </div>
-
-                    {/* Metrics Section */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Facturado</h3>
-                                <FileText className="h-4 w-4 text-green-400" />
-                            </div>
-                            <div className="text-2xl font-bold text-slate-900">{formatCurrency(stats.totalFacturado)}</div>
-                            <p className="text-xs text-slate-500 mt-1">Ingresos brutos</p>
-                        </Card>
-
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Cobrado</h3>
-                                <PiggyBank className="h-4 w-4 text-emerald-500" />
-                            </div>
-                            <div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.totalCobrado)}</div>
-                            <p className="text-xs text-emerald-600/80 mt-1">Pagos recibidos</p>
-                        </Card>
-
-                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
-                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Pendiente de Cobro</h3>
-                                <AlertCircle className="h-4 w-4 text-orange-500" />
-                            </div>
-                            <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalPendiente)}</div>
-                            <p className="text-xs text-orange-600/80 mt-1">Facturas sin cobrar</p>
-                        </Card>
-                    </div>
-                </div>
-
-                {/* Tabs & Search */}
-                <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }} className="w-full">
-                    <div className="flex items-center justify-between mb-4">
-                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-wrap">
-                            <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Todas <span className="ml-2 bg-slate-200 text-slate-600 py-0.5 px-2 rounded-full text-[10px]">{counters?.all || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="PENDIENTE" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Pendientes <span className="ml-2 bg-orange-100 text-orange-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pendiente || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="ENVIADA" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Enviadas <span className="ml-2 bg-blue-100 text-blue-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.enviado || 0}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="PAGADA" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
-                                Pagadas <span className="ml-2 bg-emerald-100 text-emerald-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pagada || 0}</span>
-                            </TabsTrigger>
-                        </TabsList>
-
-                        <div className="flex items-center gap-2">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <Input
-                                    placeholder="Buscar factura..."
-                                    className="pl-9 w-[250px] bg-white border-slate-200 focus:border-green-500 transition-all font-medium"
-                                    value={search}
-                                    onChange={(e) => {
-                                        setSearch(e.target.value)
-                                        setPage(1)
-                                    }}
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Table */}
-                    <div className="bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-hidden">
-                        <Table>
-                            <TableHeader className="bg-slate-50/80 backdrop-blur">
-                                <TableRow className="hover:bg-transparent border-b border-slate-100">
-                                    <TableHead className="w-[120px]">
-                                        <SortableHeader label="Fecha" columnKey="fecha" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
-                                    </TableHead>
-                                    <TableHead>
-                                        <SortableHeader label="Número" columnKey="numero" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
-                                    </TableHead>
-                                    <TableHead>
-                                        <SortableHeader label="Cliente" columnKey="cliente_razon_social" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
-                                    </TableHead>
-                                    <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden md:table-cell">Concepto</TableHead>
-                                    <TableHead className="text-right font-bold text-xs uppercase tracking-wider text-slate-400">Total</TableHead>
-                                    <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Estado</TableHead>
-                                    <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Acciones</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {isLoading ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center">
-                                            <div className="flex justify-center"><Loader2 className="animate-spin h-6 w-6 text-green-600" /></div>
-                                        </TableCell>
-                                    </TableRow>
-                                ) : facturas?.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center text-slate-400 font-medium">No se encontraron facturas</TableCell>
-                                    </TableRow>
-                                ) : (
-                                    facturas?.map((doc) => (
-                                        <TableRow key={doc.id} className="group hover:bg-slate-50/50 transition-colors border-slate-50">
-                                            <TableCell className="pl-6 py-4">
-                                                <div className="flex flex-col">
-                                                    <span className="font-mono text-xs font-bold text-slate-600 capitalize">{format(new Date(doc.fecha), 'MMM yyyy', { locale: es })}</span>
-                                                    <span className="font-mono text-xs font-medium text-slate-400">{format(new Date(doc.fecha), 'dd', { locale: es })}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-4 font-bold text-sm text-slate-900">{doc.numero}</TableCell>
-                                            <TableCell className="py-4">
-                                                <div className="flex flex-col">
-                                                    <span className="font-bold text-xs text-slate-700">{doc.cliente_razon_social}</span>
-                                                    <span className="text-[10px] text-slate-400 font-mono mt-0.5">{doc.pedido_referencia || '-'}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="hidden md:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">
-                                                {doc.lineas?.[0]?.descripcion || doc.descripcion || '-'}
-                                            </TableCell>
-                                            <TableCell className="text-right py-4 pr-6">
-                                                <span className="font-mono text-sm font-bold text-green-700">
-                                                    {formatCurrency(doc.total)}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="py-4 text-center">
-                                                <div className="flex flex-col gap-1 items-center">
-                                                    {(doc as any).anulada ? (
-                                                        <Badge className="bg-slate-100 text-slate-500 border-slate-200 font-bold text-[10px]"><Ban className="w-3 h-3 mr-1" /> ANULADA</Badge>
-                                                    ) : (
-                                                        <button onClick={() => setHistorial(doc.id)} title="Ver seguimiento de cobro">
-                                                            <EstadoCobroBadge factura={doc} />
-                                                        </button>
-                                                    )}
-                                                    {!(doc as any).anulada && infoCobro(doc as any).estado === 'parcial' && (
-                                                        <span className="text-[10px] font-bold text-sky-600 tabular-nums">Pendiente {formatCurrency(infoCobro(doc as any).pendiente)}</span>
-                                                    )}
-                                                    {doc.statuses?.includes('enviado') && (
-                                                        <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-bold text-[10px]"><Mail className="w-3 h-3 mr-1" /> ENVIADA</Badge>
-                                                    )}
-                                                    <FirmaEstado tipo="factura" doc={doc} />
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-4 text-center grid place-items-center">
                                                 <div className="flex items-center gap-1">
                                                     <DocumentPreviewModal
                                                         document={doc}
@@ -382,6 +224,202 @@ export default function FacturasPage() {
                                                         </Button>
                                                     </div>
                                                 </div>
+        </>
+    )
+    const estadoDe = (doc: any) => (
+        <>
+                                                <div className="flex flex-col gap-1 items-center">
+                                                    {(doc as any).anulada ? (
+                                                        <Badge className="bg-slate-100 text-slate-500 border-slate-200 font-bold text-[10px]"><Ban className="w-3 h-3 mr-1" /> ANULADA</Badge>
+                                                    ) : (
+                                                        <button onClick={() => setHistorial(doc.id)} title="Ver seguimiento de cobro">
+                                                            <EstadoCobroBadge factura={doc} />
+                                                        </button>
+                                                    )}
+                                                    {!(doc as any).anulada && infoCobro(doc as any).estado === 'parcial' && (
+                                                        <span className="text-[10px] font-bold text-sky-600 tabular-nums">Pendiente {formatCurrency(infoCobro(doc as any).pendiente)}</span>
+                                                    )}
+                                                    {doc.statuses?.includes('enviado') && (
+                                                        <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-bold text-[10px]"><Mail className="w-3 h-3 mr-1" /> ENVIADA</Badge>
+                                                    )}
+                                                    <FirmaEstado tipo="factura" doc={doc} />
+                                                </div>
+        </>
+    )
+
+    return (
+        <>
+            <div className="space-y-6 w-full">
+                {/* Header Section */}
+                <div className="flex flex-col gap-6">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+                        <div>
+                            <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">Facturas</h1>
+                            <p className="text-muted-foreground mt-1">Emisión y control de facturación</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                            <GlobalDateSelector />
+                            <Link href="/facturas/new">
+                                <Button className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-600/20 transition-all hover:scale-105 active:scale-95 font-bold">
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Nueva Factura
+                                </Button>
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* Metrics Section */}
+                    <div className="tira-kpi md:grid md:grid-cols-3 gap-4">
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Facturado</h3>
+                                <FileText className="h-4 w-4 text-green-400" />
+                            </div>
+                            <div className="text-2xl font-bold text-slate-900">{formatCurrency(stats.totalFacturado)}</div>
+                            <p className="text-xs text-slate-500 mt-1">Ingresos brutos</p>
+                        </Card>
+
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Cobrado</h3>
+                                <PiggyBank className="h-4 w-4 text-emerald-500" />
+                            </div>
+                            <div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.totalCobrado)}</div>
+                            <p className="text-xs text-emerald-600/80 mt-1">Pagos recibidos</p>
+                        </Card>
+
+                        <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
+                            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <h3 className="tracking-tight text-sm font-medium text-slate-500">Pendiente de Cobro</h3>
+                                <AlertCircle className="h-4 w-4 text-orange-500" />
+                            </div>
+                            <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalPendiente)}</div>
+                            <p className="text-xs text-orange-600/80 mt-1">Facturas sin cobrar</p>
+                        </Card>
+                    </div>
+                </div>
+
+                {/* Tabs & Search */}
+                <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }} className="w-full">
+                    <div className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between mb-4">
+                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-nowrap justify-start w-full lg:w-auto overflow-x-auto tira-movil">
+                            <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Todas <span className="ml-2 bg-slate-200 text-slate-600 py-0.5 px-2 rounded-full text-[10px]">{counters?.all || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="PENDIENTE" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Pendientes <span className="ml-2 bg-orange-100 text-orange-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pendiente || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="ENVIADA" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Enviadas <span className="ml-2 bg-blue-100 text-blue-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.enviado || 0}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="PAGADA" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
+                                Pagadas <span className="ml-2 bg-emerald-100 text-emerald-700 py-0.5 px-2 rounded-full text-[10px]">{counters?.pagada || 0}</span>
+                            </TabsTrigger>
+                        </TabsList>
+
+                        <div className="flex items-center gap-2 w-full lg:w-auto">
+                            <div className="relative w-full lg:w-auto">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input
+                                    placeholder="Buscar factura..."
+                                    className="pl-9 w-full lg:w-[250px] bg-white border-slate-200 focus:border-green-500 transition-all font-medium"
+                                    value={search}
+                                    onChange={(e) => {
+                                        setSearch(e.target.value)
+                                        setPage(1)
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Table */}
+{/* Móvil: tarjetas en vez de tabla (30-11-2026) */}
+                    <div className="lg:hidden space-y-3">
+                        {isLoading ? (
+                            Array.from({ length: 4 }).map((_, i) => <div key={i} className="esqueleto h-28 rounded-2xl" />)
+                        ) : (facturas || []).length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No hay facturas con este filtro.</div>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2 escalonado">
+                            {(facturas || []).map((doc: any) => (
+                            <div key={doc.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-extrabold text-foreground leading-tight truncate">{doc.numero}</p>
+                                        <p className="text-sm text-muted-foreground truncate mt-0.5">{doc.cliente_razon_social}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{(() => { try { return doc.fecha ? format(new Date(doc.fecha), "d MMM yyyy", { locale: es }) : '' } catch { return '' } })()}{doc.pedido_referencia ? ` · Ref. ${doc.pedido_referencia}` : ''}</p>
+                                    </div>
+                                    <p className="font-extrabold tabular-nums shrink-0 text-emerald-700 dark:text-emerald-400">{formatCurrency(doc.total)}</p>
+                                </div>
+                                <div className="mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-start">{estadoDe(doc)}</div>
+                                <div className="mt-3 pt-3 border-t border-border flex justify-end [&>div]:flex-wrap [&>div]:justify-end">{accionesDe(doc)}</div>
+                            </div>
+                            ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="hidden lg:block bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-x-auto">
+                        <Table>
+                            <TableHeader className="bg-slate-50/80 backdrop-blur">
+                                <TableRow className="hover:bg-transparent border-b border-slate-100">
+                                    <TableHead className="w-[120px]">
+                                        <SortableHeader label="Fecha" columnKey="fecha" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
+                                    </TableHead>
+                                    <TableHead>
+                                        <SortableHeader label="Número" columnKey="numero" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
+                                    </TableHead>
+                                    <TableHead>
+                                        <SortableHeader label="Cliente" columnKey="cliente_razon_social" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
+                                    </TableHead>
+                                    <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden 2xl:table-cell">Concepto</TableHead>
+                                    <TableHead className="text-right font-bold text-xs uppercase tracking-wider text-slate-400">Total</TableHead>
+                                    <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Estado</TableHead>
+                                    <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Acciones</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {isLoading ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-32 text-center">
+                                            <div className="flex justify-center"><Loader2 className="animate-spin h-6 w-6 text-green-600" /></div>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : facturas?.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-32 text-center text-slate-400 font-medium">No se encontraron facturas</TableCell>
+                                    </TableRow>
+                                ) : (
+                                    facturas?.map((doc) => (
+                                        <TableRow key={doc.id} className="group hover:bg-slate-50/50 transition-colors border-slate-50">
+                                            <TableCell className="pl-6 py-4">
+                                                <div className="flex flex-col">
+                                                    <span className="font-mono text-xs font-bold text-slate-600 capitalize">{format(new Date(doc.fecha), 'MMM yyyy', { locale: es })}</span>
+                                                    <span className="font-mono text-xs font-medium text-slate-400">{format(new Date(doc.fecha), 'dd', { locale: es })}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="py-4 font-bold text-sm text-slate-900">{doc.numero}</TableCell>
+                                            <TableCell className="py-4">
+                                                <div className="flex flex-col">
+                                                    <span className="font-bold text-xs text-slate-700">{doc.cliente_razon_social}</span>
+                                                    <span className="text-[10px] text-slate-400 font-mono mt-0.5">{doc.pedido_referencia || '-'}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="hidden 2xl:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">
+                                                {doc.lineas?.[0]?.descripcion || doc.descripcion || '-'}
+                                            </TableCell>
+                                            <TableCell className="text-right py-4 pr-6">
+                                                <span className="font-mono text-sm font-bold text-green-700">
+                                                    {formatCurrency(doc.total)}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell className="py-4 text-center">
+                                                {estadoDe(doc)}
+                                            </TableCell>
+                                            <TableCell className="py-4 text-center grid place-items-center">
+                                                {accionesDe(doc)}
                                             </TableCell>
                                         </TableRow>
                                     ))

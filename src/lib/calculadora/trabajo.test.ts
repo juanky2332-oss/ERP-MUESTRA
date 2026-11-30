@@ -34,3 +34,22 @@ test('trabajo: la descripción no enseña costes ni margen', () => {
     assert.match(d, /Oficial 3 h/)
     assert.doesNotMatch(d, /80|40|€/)
 })
+
+test('presupuesto unificado: una línea, horas del mismo puesto juntas y sin costes', async () => {
+    const { lineasPresupuesto } = await import('./trabajo.ts')
+    const e = { modo: 'trabajo' as const, nombre: 'Reparación puerta entrada sede', unidades: 1, margen: 30,
+        materiales: [{ id: 'a', concepto: 'Kit de juntas', cantidad: 1, precio: 20 }, { id: 'b', concepto: 'Pomos puerta', cantidad: 20, precio: 2 }],
+        horas: [{ id: 'h1', concepto: 'Oficial', horas: 1, tarifa: 38 }, { id: 'h2', concepto: 'Oficial', horas: 1, tarifa: 38 }, { id: 'h3', concepto: 'Ayudante', horas: 1, tarifa: 26 }],
+        otros: [] }
+    const u = lineasPresupuesto(e, 'unificado')
+    assert.equal(u.lineas.length, 1)
+    assert.match(u.lineas[0].descripcion, /Oficial 2 h · Ayudante 1 h/)
+    assert.equal(u.base, calcularTrabajo(e).precio)
+
+    const d = lineasPresupuesto(e, 'desglosado')
+    assert.deepEqual(d.lineas.map(l => [l.descripcion, l.cantidad, l.precio_unitario]), [
+        ['Kit de juntas', 1, 26], ['Pomos puerta', 20, 2.6], ['Mano de obra · Oficial (horas)', 2, 49.4], ['Mano de obra · Ayudante (horas)', 1, 33.8],
+    ])
+    // el margen va dentro de cada precio: el total cuadra con el de la calculadora
+    assert.equal(d.base, calcularTrabajo(e).precio)
+})

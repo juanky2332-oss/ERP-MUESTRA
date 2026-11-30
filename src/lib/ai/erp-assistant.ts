@@ -1,4 +1,5 @@
 import 'server-only'
+import { MODELO_TEXTO_BARATO, opcionesModelo } from '@/lib/ai/modelo'
 import { OpenAI } from "openai"
 import { rankingCatalogo } from '@/lib/ai/catalogo-busqueda'
 import type { Contexto } from "@/lib/auth"
@@ -19,7 +20,7 @@ import { estadoFirmas, etiquetaTipo } from "@/lib/firmados/servidor"
 import { moduloActivo } from "@/lib/modulos"
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-const MODELO = process.env.OPENAI_MODEL_CHAT || 'gpt-4o'
+const MODELO = process.env.OPENAI_MODEL_CHAT || MODELO_TEXTO_BARATO
 
 export interface ChatMessage {
     role: "system" | "user" | "assistant" | "tool"
@@ -752,7 +753,8 @@ export async function runErpAssistant(ctx: Contexto, messages: ChatMessage[]): P
                 messages: conversacion,
                 tools: tools as any,
                 tool_choice: 'auto',
-                temperature: 0.2,
+                // con herramientas, la API solo admite gpt-5.x sin razonamiento («none»): además contesta más rápido
+                ...(opcionesModelo(MODELO, { temperatura: 0.2, esfuerzo: 'none' }) as any),
             })
             tokensIn += res.usage?.prompt_tokens || 0
             tokensOut += res.usage?.completion_tokens || 0
@@ -783,7 +785,7 @@ export async function runErpAssistant(ctx: Contexto, messages: ChatMessage[]): P
                 }
                 const json = JSON.stringify(resultado)
                 if (process.env.DEBUG_IA) console.log('[IA]', call.function.name, JSON.stringify(args).slice(0, 300), '→', json.slice(0, 300))
-                conversacion.push({ role: 'tool', tool_call_id: call.id, content: json.length > 60000 ? json.slice(0, 60000) + '…(recortado)' : json })
+                conversacion.push({ role: 'tool', tool_call_id: call.id, content: json.length > 24000 ? json.slice(0, 24000) + '…(recortado: pide algo más concreto si hace falta el resto)' : json })
             }
         }
         return { texto: 'He tenido que detenerme: la consulta necesitaba demasiados pasos. ¿Puedes concretarla un poco más?', accion: estado.accion ? accionPublica(estado.accion) : null }

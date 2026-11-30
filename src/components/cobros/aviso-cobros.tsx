@@ -22,6 +22,12 @@ export function AvisoCobros() {
     useEffect(() => {
         const t = setTimeout(async () => {
             const r = await getAvisoCobrosAction()
+            // La campana de arriba enseña cuántas hay (sin pedirlo otra vez al servidor)
+            if (r.success && 'vencidas' in r) {
+                const n = (r.vencidas || 0) + (r.venceHoy || 0)
+                ;(window as any).__cobrosPendientes = n
+                window.dispatchEvent(new CustomEvent('cobros-pendientes', { detail: n }))
+            }
             if (r.success && r.mostrar) { setAviso(r); setVisible(true) }
         }, 900)
         return () => clearTimeout(t)

@@ -22,7 +22,14 @@ export default function ContactsPage() {
     const [editing, setEditing] = useState<Contacto | null>(null)
     const [ficha, setFicha] = useState<string | null>(null)
 
-    useEffect(() => { if (params.get('nuevo') === '1') { setEditing(null); setFormOpen(true) } }, [params])
+    useEffect(() => {
+        if (params.get('nuevo') === '1') { setEditing(null); setFormOpen(true) }
+        // Desde la búsqueda rápida: abre directamente la ficha del cliente
+        const f = params.get('ficha')
+        if (f) setFicha(f)
+        const b = params.get('q')
+        if (b) setQ(b)
+    }, [params])
 
     const lista = useMemo(() => {
         const t = q.toLowerCase().trim()

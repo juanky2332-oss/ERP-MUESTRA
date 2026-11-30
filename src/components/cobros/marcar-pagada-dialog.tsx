@@ -96,7 +96,7 @@ export function MarcarPagadaDialog({ facturaId, open, onOpenChange, onDone, modo
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="sm:max-w-lg max-h-[92vh] overflow-y-auto [&>*]:min-w-0">
                 <DialogHeader>
                     <DialogTitle>{modo === 'total' ? 'Marcar como pagada' : 'Registrar pago parcial'}</DialogTitle>
                     <DialogDescription>Confirma el cobro. Queda registrado con tu usuario, fecha y método.</DialogDescription>
@@ -112,16 +112,16 @@ export function MarcarPagadaDialog({ facturaId, open, onOpenChange, onDone, modo
                         <p className="font-bold text-foreground">{hecho}</p>
                     </div>
                 ) : (
-                    <div className="space-y-4">
-                        <div className="rounded-xl border bg-muted/40 p-4 space-y-1.5">
-                            <div className="flex justify-between items-start gap-2">
+                    <div className="space-y-4 min-w-0">
+                        <div className="rounded-xl border bg-muted/40 p-4 space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap justify-between items-start gap-2">
                                 <div>
                                     <p className="font-extrabold text-foreground">Factura {factura.numero}</p>
                                     <p className="text-sm text-muted-foreground">{factura.cliente_razon_social}</p>
                                 </div>
                                 <EstadoCobroBadge info={info} />
                             </div>
-                            <div className="grid grid-cols-3 gap-2 pt-2 text-sm">
+                            <div className="grid grid-cols-3 gap-2 pt-2 text-sm [&>div]:min-w-0 [&_p]:truncate">
                                 <div><p className="text-[10px] uppercase font-bold text-muted-foreground">Total</p><p className="font-bold tabular-nums">{formatCurrency(info.total)}</p></div>
                                 <div><p className="text-[10px] uppercase font-bold text-muted-foreground">Cobrado</p><p className="font-bold tabular-nums text-emerald-600">{formatCurrency(info.cobrado)}</p></div>
                                 <div><p className="text-[10px] uppercase font-bold text-muted-foreground">Pendiente</p><p className="font-bold tabular-nums text-amber-600">{formatCurrency(info.pendiente)}</p></div>
@@ -133,7 +133,7 @@ export function MarcarPagadaDialog({ facturaId, open, onOpenChange, onDone, modo
                         ) : (
                             <>
                                 {modo === 'total' ? (
-                                    <p className="text-sm font-medium">¿Confirmas que se ha cobrado el importe pendiente de <b>{formatCurrency(info.pendiente)}</b>?</p>
+                                    <p className="text-sm font-medium text-pretty">¿Confirmas que se ha cobrado el importe pendiente de <b>{formatCurrency(info.pendiente)}</b>?</p>
                                 ) : (
                                     <div>
                                         <Label className="text-xs font-bold uppercase text-muted-foreground">Importe cobrado</Label>
@@ -184,9 +184,9 @@ export function MarcarPagadaDialog({ facturaId, open, onOpenChange, onDone, modo
                                     </div>
                                 </details>
 
-                                <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-between pt-1">
+                                <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap gap-2 sm:items-center sm:justify-between pt-1">
                                     <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={guardando}>Cancelar</Button>
-                                    <div className="flex flex-col-reverse sm:flex-row gap-2">
+                                    <div className="flex flex-col-reverse sm:flex-row gap-2 sm:ml-auto">
                                         <Button variant="outline" onClick={() => setModo(modo === 'total' ? 'parcial' : 'total')} disabled={guardando}>
                                             {modo === 'total' ? 'Registrar pago parcial' : 'Cobrar todo lo pendiente'}
                                         </Button>

@@ -34,12 +34,12 @@ export function Tarjeta({ titulo, extra, children, className = "", sub }: { titu
   return (
     <section className={`min-w-0 rounded-2xl border border-borde bg-card p-4 sm:p-5 ${className}`}>
       {(titulo || extra) && (
-        <header className="mb-3 flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-48">
             {titulo && <h2 className="font-display text-[15px] font-semibold text-txt">{titulo}</h2>}
             {sub && <p className="mt-0.5 text-xs text-txt-3">{sub}</p>}
           </div>
-          {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
+          {extra && <div className="flex max-w-full flex-wrap items-center gap-2">{extra}</div>}
         </header>
       )}
       {children}

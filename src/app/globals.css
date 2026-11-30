@@ -156,21 +156,25 @@
 }
 
 .card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, border-color .25s ease;
 }
 
-.card-hover:hover {
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
-  transform: translateY(-4px);
+@media (hover: hover) {
+  .card-hover:hover {
+    box-shadow: 0 14px 34px -14px color-mix(in oklab, var(--primary) 35%, transparent);
+    border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
+    transform: translateY(-3px);
+  }
 }
 
 .metric-card {
   border-radius: 1rem;
   border: 1px solid var(--border);
   background-color: var(--card);
-  padding: 1.5rem;
+  padding: 1rem;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
+@media (min-width: 768px) { .metric-card { padding: 1.5rem; } }
 /* Si alguien imprime la pantalla con Ctrl+P, que salgan los colores de las barras */
 @media print {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -218,3 +222,141 @@ h1, h2, h3, .font-display, .font-black { font-family: var(--font-poppins), var(-
 @media (prefers-reduced-motion: reduce) { .pia-escaner, .aparecer { animation: none; } }
 @media print { .no-imprimir { display: none !important; } }
 
+
+/* ── 30-11-2026 · Vuelta de diseño: grises de la marca, modo oscuro sin parches y movimiento suave ── */
+/* Los grises «slate» de las pantallas antiguas pasan a ser grises con un punto morado (los de la marca) */
+:root {
+  --color-slate-50: #f8f6fc;
+  --color-slate-100: #f1ecf8;
+  --color-slate-200: #e4dcef;
+  --color-slate-300: #cdc1dc;
+  --color-slate-400: #9d90b0;
+  --color-slate-500: #716486;
+  --color-slate-600: #564a6a;
+  --color-slate-700: #403454;
+  --color-slate-800: #2b2139;
+  --color-slate-900: #1b1029;
+  --color-slate-950: #10091a;
+  --ease-salida: cubic-bezier(.2, .8, .2, 1);
+}
+/* Modo oscuro: las pantallas antiguas con blanco y gris fijos usan los colores del tema */
+.dark .bg-white, .dark .bg-white\/50, .dark .bg-white\/70, .dark .bg-white\/80, .dark .bg-white\/90, .dark .bg-white\/95 { background-color: var(--card); }
+.dark .bg-slate-50, .dark .bg-slate-50\/50, .dark .bg-slate-50\/80, .dark .bg-slate-100, .dark .bg-slate-100\/50, .dark .bg-gray-50, .dark .bg-gray-100 { background-color: var(--muted); }
+.dark .text-slate-900, .dark .text-slate-800, .dark .text-slate-700, .dark .text-gray-900, .dark .text-gray-800, .dark .text-gray-700 { color: var(--foreground); }
+.dark .text-slate-600, .dark .text-slate-500, .dark .text-slate-400, .dark .text-gray-600, .dark .text-gray-500, .dark .text-gray-400 { color: var(--muted-foreground); }
+.dark .border-slate-50, .dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-200\/60, .dark .border-gray-100, .dark .border-gray-200 { border-color: var(--border); }
+.dark .hover\:bg-slate-50:hover, .dark .hover\:bg-slate-50\/50:hover, .dark .hover\:bg-slate-50\/80:hover, .dark .hover\:bg-slate-100:hover { background-color: var(--accent); }
+.dark .shadow-slate-200\/20, .dark .shadow-slate-200\/10 { --tw-shadow-color: transparent; }
+
+/* Entrada de cada pantalla: aparece y sube un pelín (rápido, para no cansar al usarlo muchas veces al día) */
+@keyframes pagina-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pagina-entra { animation: pagina-entra .28s var(--ease-salida) both; }
+
+/* Barra de carga de arriba al cambiar de pantalla */
+@keyframes barra-carga { 0% { transform: scaleX(0); } 40% { transform: scaleX(.55); } 80% { transform: scaleX(.82); } 100% { transform: scaleX(.92); } }
+.barra-carga { transform-origin: left; animation: barra-carga 2.4s var(--ease-salida) forwards; }
+.barra-carga-fin { transform-origin: left; transform: scaleX(1); opacity: 0; transition: transform .2s ease, opacity .35s ease .15s; }
+
+/* Esqueletos de carga con brillo */
+@keyframes brillo { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.esqueleto { border-radius: .6rem; background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklab, var(--muted) 55%, var(--card)) 50%, var(--muted) 75%); background-size: 200% 100%; animation: brillo 1.4s ease-in-out infinite; }
+
+/* Listas que entran escalonadas (máx. 8 elementos, luego todo a la vez) */
+@keyframes fila-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.escalonado > * { animation: fila-entra .3s var(--ease-salida) both; }
+.escalonado > *:nth-child(2) { animation-delay: 30ms; } .escalonado > *:nth-child(3) { animation-delay: 60ms; }
+.escalonado > *:nth-child(4) { animation-delay: 90ms; } .escalonado > *:nth-child(5) { animation-delay: 120ms; }
+.escalonado > *:nth-child(6) { animation-delay: 150ms; } .escalonado > *:nth-child(7) { animation-delay: 180ms; }
+.escalonado > *:nth-child(n+8) { animation-delay: 210ms; }
+
+/* Pulsar en el móvil: se nota el toque */
+.toque { transition: transform .15s var(--ease-salida), background-color .15s, box-shadow .2s; -webkit-tap-highlight-color: transparent; }
+.toque:active { transform: scale(.97); }
+
+/* Tiras de tarjetas que se deslizan con el dedo en el móvil */
+.tira-movil { scrollbar-width: none; }
+.tira-movil::-webkit-scrollbar { display: none; }
+
+/* Los números de dinero no bailan al cambiar */
+.font-mono { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pagina-entra, .escalonado > *, .barra-carga, .esqueleto { animation: none !important; }
+  .toque:active { transform: none; }
+}
+
+/* Totales arriba de los listados: en el móvil se pasan con el dedo en vez de ocupar media pantalla */
+@media (max-width: 767px) {
+  .tira-kpi { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; gap: .75rem; margin-inline: -1rem; padding: 0 1rem 4px; scrollbar-width: none; }
+  .tira-kpi::-webkit-scrollbar { display: none; }
+  .tira-kpi > * { flex: 0 0 70%; scroll-snap-align: start; }
+}
+
+/* Barras de desplazamiento modernas (30-11-2026): finas, redondeadas y solo se marcan al pasar por encima */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--muted-foreground) 30%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--primary) 55%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* Menú lateral: barra invisible hasta que pasas el ratón, en morado de la marca, y un fundido arriba y abajo que avisa de que hay más */
+.custom-scrollbar { scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s; overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); }
+.custom-scrollbar:hover { scrollbar-color: rgba(210, 123, 255, .45) transparent; }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: transparent; border: 0; border-radius: 999px; }
+.custom-scrollbar:hover::-webkit-scrollbar-thumb { background: rgba(210, 123, 255, .45); }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(210, 123, 255, .75); }
+
+/* Modo oscuro (30-11-2026): etiquetas e importes de colores de las pantallas antiguas, legibles y sin deslumbrar */
+.dark :is(.text-purple-600,.text-purple-700,.text-purple-800,.text-purple-900) { color: #d8b4fe; }
+.dark :is(.bg-purple-50,.bg-purple-100,.bg-purple-200) { background-color: color-mix(in oklab, #a855f7 16%, transparent); }
+.dark :is(.border-purple-100,.border-purple-200,.ring-purple-100,.ring-purple-200) { border-color: color-mix(in oklab, #a855f7 35%, transparent); --tw-ring-color: color-mix(in oklab, #a855f7 35%, transparent); }
+.dark :is(.hover\:bg-purple-50,.hover\:bg-purple-100,.hover\:bg-purple-200):hover { background-color: color-mix(in oklab, #a855f7 24%, transparent); }
+.dark :is(.text-violet-600,.text-violet-700,.text-violet-800,.text-violet-900) { color: #c4b5fd; }
+.dark :is(.bg-violet-50,.bg-violet-100,.bg-violet-200) { background-color: color-mix(in oklab, #8b5cf6 16%, transparent); }
+.dark :is(.border-violet-100,.border-violet-200,.ring-violet-100,.ring-violet-200) { border-color: color-mix(in oklab, #8b5cf6 35%, transparent); --tw-ring-color: color-mix(in oklab, #8b5cf6 35%, transparent); }
+.dark :is(.hover\:bg-violet-50,.hover\:bg-violet-100,.hover\:bg-violet-200):hover { background-color: color-mix(in oklab, #8b5cf6 24%, transparent); }
+.dark :is(.text-blue-600,.text-blue-700,.text-blue-800,.text-blue-900) { color: #93c5fd; }
+.dark :is(.bg-blue-50,.bg-blue-100,.bg-blue-200) { background-color: color-mix(in oklab, #3b82f6 16%, transparent); }
+.dark :is(.border-blue-100,.border-blue-200,.ring-blue-100,.ring-blue-200) { border-color: color-mix(in oklab, #3b82f6 35%, transparent); --tw-ring-color: color-mix(in oklab, #3b82f6 35%, transparent); }
+.dark :is(.hover\:bg-blue-50,.hover\:bg-blue-100,.hover\:bg-blue-200):hover { background-color: color-mix(in oklab, #3b82f6 24%, transparent); }
+.dark :is(.text-sky-600,.text-sky-700,.text-sky-800,.text-sky-900) { color: #7dd3fc; }
+.dark :is(.bg-sky-50,.bg-sky-100,.bg-sky-200) { background-color: color-mix(in oklab, #0ea5e9 16%, transparent); }
+.dark :is(.border-sky-100,.border-sky-200,.ring-sky-100,.ring-sky-200) { border-color: color-mix(in oklab, #0ea5e9 35%, transparent); --tw-ring-color: color-mix(in oklab, #0ea5e9 35%, transparent); }
+.dark :is(.hover\:bg-sky-50,.hover\:bg-sky-100,.hover\:bg-sky-200):hover { background-color: color-mix(in oklab, #0ea5e9 24%, transparent); }
+.dark :is(.text-green-600,.text-green-700,.text-green-800,.text-green-900) { color: #86efac; }
+.dark :is(.bg-green-50,.bg-green-100,.bg-green-200) { background-color: color-mix(in oklab, #22c55e 16%, transparent); }
+.dark :is(.border-green-100,.border-green-200,.ring-green-100,.ring-green-200) { border-color: color-mix(in oklab, #22c55e 35%, transparent); --tw-ring-color: color-mix(in oklab, #22c55e 35%, transparent); }
+.dark :is(.hover\:bg-green-50,.hover\:bg-green-100,.hover\:bg-green-200):hover { background-color: color-mix(in oklab, #22c55e 24%, transparent); }
+.dark :is(.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900) { color: #6ee7b7; }
+.dark :is(.bg-emerald-50,.bg-emerald-100,.bg-emerald-200) { background-color: color-mix(in oklab, #10b981 16%, transparent); }
+.dark :is(.border-emerald-100,.border-emerald-200,.ring-emerald-100,.ring-emerald-200) { border-color: color-mix(in oklab, #10b981 35%, transparent); --tw-ring-color: color-mix(in oklab, #10b981 35%, transparent); }
+.dark :is(.hover\:bg-emerald-50,.hover\:bg-emerald-100,.hover\:bg-emerald-200):hover { background-color: color-mix(in oklab, #10b981 24%, transparent); }
+.dark :is(.text-orange-600,.text-orange-700,.text-orange-800,.text-orange-900) { color: #fdba74; }
+.dark :is(.bg-orange-50,.bg-orange-100,.bg-orange-200) { background-color: color-mix(in oklab, #f97316 16%, transparent); }
+.dark :is(.border-orange-100,.border-orange-200,.ring-orange-100,.ring-orange-200) { border-color: color-mix(in oklab, #f97316 35%, transparent); --tw-ring-color: color-mix(in oklab, #f97316 35%, transparent); }
+.dark :is(.hover\:bg-orange-50,.hover\:bg-orange-100,.hover\:bg-orange-200):hover { background-color: color-mix(in oklab, #f97316 24%, transparent); }
+.dark :is(.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-900) { color: #fcd34d; }
+.dark :is(.bg-amber-50,.bg-amber-100,.bg-amber-200) { background-color: color-mix(in oklab, #f59e0b 16%, transparent); }
+.dark :is(.border-amber-100,.border-amber-200,.ring-amber-100,.ring-amber-200) { border-color: color-mix(in oklab, #f59e0b 35%, transparent); --tw-ring-color: color-mix(in oklab, #f59e0b 35%, transparent); }
+.dark :is(.hover\:bg-amber-50,.hover\:bg-amber-100,.hover\:bg-amber-200):hover { background-color: color-mix(in oklab, #f59e0b 24%, transparent); }
+.dark :is(.text-rose-600,.text-rose-700,.text-rose-800,.text-rose-900) { color: #fda4af; }
+.dark :is(.bg-rose-50,.bg-rose-100,.bg-rose-200) { background-color: color-mix(in oklab, #f43f5e 16%, transparent); }
+.dark :is(.border-rose-100,.border-rose-200,.ring-rose-100,.ring-rose-200) { border-color: color-mix(in oklab, #f43f5e 35%, transparent); --tw-ring-color: color-mix(in oklab, #f43f5e 35%, transparent); }
+.dark :is(.hover\:bg-rose-50,.hover\:bg-rose-100,.hover\:bg-rose-200):hover { background-color: color-mix(in oklab, #f43f5e 24%, transparent); }
+.dark :is(.text-red-600,.text-red-700,.text-red-800,.text-red-900) { color: #fca5a5; }
+.dark :is(.bg-red-50,.bg-red-100,.bg-red-200) { background-color: color-mix(in oklab, #ef4444 16%, transparent); }
+.dark :is(.border-red-100,.border-red-200,.ring-red-100,.ring-red-200) { border-color: color-mix(in oklab, #ef4444 35%, transparent); --tw-ring-color: color-mix(in oklab, #ef4444 35%, transparent); }
+.dark :is(.hover\:bg-red-50,.hover\:bg-red-100,.hover\:bg-red-200):hover { background-color: color-mix(in oklab, #ef4444 24%, transparent); }
+.dark :is(.text-indigo-600,.text-indigo-700,.text-indigo-800,.text-indigo-900) { color: #a5b4fc; }
+.dark :is(.bg-indigo-50,.bg-indigo-100,.bg-indigo-200) { background-color: color-mix(in oklab, #6366f1 16%, transparent); }
+.dark :is(.border-indigo-100,.border-indigo-200,.ring-indigo-100,.ring-indigo-200) { border-color: color-mix(in oklab, #6366f1 35%, transparent); --tw-ring-color: color-mix(in oklab, #6366f1 35%, transparent); }
+.dark :is(.hover\:bg-indigo-50,.hover\:bg-indigo-100,.hover\:bg-indigo-200):hover { background-color: color-mix(in oklab, #6366f1 24%, transparent); }
+.dark :is(.text-yellow-600,.text-yellow-700,.text-yellow-800,.text-yellow-900) { color: #fde047; }
+.dark :is(.bg-yellow-50,.bg-yellow-100,.bg-yellow-200) { background-color: color-mix(in oklab, #eab308 16%, transparent); }
+.dark :is(.border-yellow-100,.border-yellow-200,.ring-yellow-100,.ring-yellow-200) { border-color: color-mix(in oklab, #eab308 35%, transparent); --tw-ring-color: color-mix(in oklab, #eab308 35%, transparent); }
+.dark :is(.hover\:bg-yellow-50,.hover\:bg-yellow-100,.hover\:bg-yellow-200):hover { background-color: color-mix(in oklab, #eab308 24%, transparent); }
+.dark :is(.bg-slate-200) { background-color: color-mix(in oklab, #9d90b0 22%, transparent); }

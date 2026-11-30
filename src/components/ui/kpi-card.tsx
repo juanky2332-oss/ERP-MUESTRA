@@ -33,14 +33,14 @@ export function KpiCard({ title, value, subtitle, icon: Icon, href, scheme = "bl
     const content = (
         <div
             className={cn(
-                "metric-card card-hover relative flex flex-col justify-between h-full min-h-[150px] bg-card transition-all overflow-hidden",
+                "metric-card card-hover toque relative flex flex-col justify-between h-full min-h-[112px] lg:min-h-[150px] bg-card overflow-hidden",
                 current.border,
                 href && "cursor-pointer"
             )}
         >
             <div className="flex justify-between items-start">
-                <div className={cn("h-11 w-11 rounded-xl flex items-center justify-center shadow-sm", current.bg)}>
-                    <Icon className={cn("h-5 w-5", current.icon)} />
+                <div className={cn("h-9 w-9 lg:h-11 lg:w-11 rounded-xl flex items-center justify-center shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3", current.bg)}>
+                    <Icon className={cn("h-4 w-4 lg:h-5 lg:w-5", current.icon)} />
                 </div>
                 {typeof variation === "number" && (
                     <div
@@ -57,9 +57,9 @@ export function KpiCard({ title, value, subtitle, icon: Icon, href, scheme = "bl
                 )}
             </div>
 
-            <div className="mt-6">
-                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-1">{title}</p>
-                <h3 className="text-2xl font-extrabold text-foreground tracking-tight font-mono">{value}</h3>
+            <div className="mt-3 lg:mt-6">
+                <p className="text-[10px] lg:text-[11px] font-bold text-muted-foreground uppercase tracking-wider lg:tracking-widest mb-1 leading-tight">{title}</p>
+                <h3 className="text-lg lg:text-2xl font-extrabold text-foreground tracking-tight tabular-nums">{value}</h3>
                 {subtitle && <p className="text-xs text-muted-foreground mt-1 font-medium">{subtitle}</p>}
             </div>
 

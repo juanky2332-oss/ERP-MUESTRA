@@ -26,6 +26,7 @@ import { DocumentPreviewModal } from './document-preview-modal'
 import { CatalogoPicker } from '@/components/catalogo/catalogo-picker'
 import { previsualizarVencimiento } from '@/actions/documents'
 import { useEmpresa } from '@/hooks/use-empresa'
+import { OWN_COMPANY } from '@/lib/company'
 import { hoyISO, sumarDias } from '@/lib/cobros/vencimientos'
 
 // Schema
@@ -174,14 +175,14 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
             <form onSubmit={form.handleSubmit(handleSubmit, avisarErrores)} className="space-y-8">
 
                 {/* Header Actions */}
-                <div className="flex justify-between items-center mb-6">
-                    <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 bg-gray-100 rounded flex items-center justify-center p-2">
-                            <img src="/icon.svg" alt="Logo" className="max-w-full max-h-full object-contain" />
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+                    <div className="flex items-center gap-3 md:gap-4 min-w-0">
+                        <div className="w-12 h-12 md:w-16 md:h-16 shrink-0 bg-muted rounded-xl flex items-center justify-center p-2">
+                            <img src={empresaActual?.logo_app_url || empresaActual?.logo_url || '/icon.svg'} alt="Logo" className="max-w-full max-h-full object-contain" />
                         </div>
-                        <div>
-                            <h1 className="text-xl font-bold text-gray-900">EMPRESA X, S.L.</h1>
-                            <p className="text-xs text-gray-500">B00000000</p>
+                        <div className="min-w-0">
+                            <h1 className="text-lg md:text-xl font-bold text-foreground truncate">{OWN_COMPANY.nombre}</h1>
+                            <p className="text-xs text-muted-foreground">{OWN_COMPANY.nif}</p>
                         </div>
                     </div>
                     <div className="flex gap-2">
@@ -229,7 +230,7 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start mb-8 pb-8 border-b">
                     <div>
-                        <h2 className="text-4xl font-black text-gray-900 opacity-20 uppercase mb-4">
+                        <h2 className="text-3xl md:text-4xl font-black text-foreground opacity-20 uppercase mb-4">
                             {type === 'presupuesto' ? 'PRESUPUESTO' : type === 'albaran' ? 'ALBARÁN' : 'FACTURA'}
                         </h2>
                         <div className="grid grid-cols-2 gap-4 max-w-sm">

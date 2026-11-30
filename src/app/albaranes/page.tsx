@@ -128,18 +128,77 @@ export default function AlbaranesPage() {
     )
     // ===== FIN NUEVO =====
 
+    // Estado y acciones de cada fila: los usan la tabla (ordenador) y las tarjetas (móvil)
+    const accionesDe = (doc: any) => (
+        <>
+                                                <div className="flex items-center gap-1">
+                                                    {/* Always Visible View Action */}
+                                                    <DocumentPreviewModal
+                                                        document={doc}
+                                                        type="albaran"
+                                                        onGenerate={async () => {
+                                                            const { generatePDF } = await import('@/lib/pdf-generator')
+                                                            const blobUrl = await generatePDF(doc, 'albaran', 'preview')
+                                                            return blobUrl as string
+                                                        }}
+                                                    />
+                                                    <div className="flex items-center gap-1 opacity-100 group-hover:opacity-100 transition-opacity">
+                                                        <FirmaAcciones tipo="albaran" doc={doc} onCambio={() => queryClient.invalidateQueries({ queryKey: ['albaranes'] })} />
+                                                        {/* Edit Button */}
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-600" onClick={() => { setEditingDoc({ ...doc, lineas: doc.lineas ? JSON.parse(JSON.stringify(doc.lineas)) : [] }); setEditOpen(true) }}>
+                                                            <FileEdit className="h-4 w-4" />
+                                                        </Button>
+
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-8 w-8 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                                                            onClick={async () => {
+                                                                if (confirm('¿Eliminar albarán irreversiblemente?')) {
+                                                                    const { deleteDocument } = await import('@/actions/documents')
+                                                                    const res = await deleteDocument(doc.id, 'albaran')
+                                                                    if (res.success) {
+                                                                        toast.success('Albarán eliminado')
+                                                                        queryClient.invalidateQueries({ queryKey: ['albaranes'] })
+                                                                    }
+                                                                }
+                                                            }}
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                </div>
+        </>
+    )
+    const estadoDe = (doc: any) => (
+        <>
+                                                <div className="flex flex-col gap-1 items-center">
+                                                    {doc.statuses?.includes('traspasado') && (
+                                                        <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] font-bold">TRASPASADO</Badge>
+                                                    )}
+                                                    {doc.statuses?.includes('pendiente') && (
+                                                        <Badge className="bg-orange-50 text-orange-700 border-orange-200 font-bold text-[10px]">PENDIENTE</Badge>
+                                                    )}
+                                                    {doc.statuses?.includes('enviado') && (
+                                                        <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-bold text-[10px]">ENVIADO</Badge>
+                                                    )}
+                                                    <FirmaEstado tipo="albaran" doc={doc} />
+                                                </div>
+        </>
+    )
+
     return (
         <>
-            <div className="space-y-6 max-w-[1600px] w-full mx-auto px-6 py-8 animate-in fade-in duration-500">
+            <div className="space-y-6 w-full">
                 {/* Header Section */}
                 <div className="flex flex-col gap-6">
-                    <div className="flex justify-between items-start">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
                         <div>
-                            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Albaranes</h1>
-                            <p className="text-slate-500 mt-1">Control de entregas y salidas de material</p>
+                            <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">Albaranes</h1>
+                            <p className="text-muted-foreground mt-1">Control de entregas y salidas de material</p>
                         </div>
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                             <GlobalDateSelector />
                             <Link href="/albaranes/new">
                                 <Button className="bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-600/20 transition-all hover:scale-105 active:scale-95 font-bold">
@@ -151,7 +210,7 @@ export default function AlbaranesPage() {
                     </div>
 
                     {/* Metrics Section */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="tira-kpi md:grid md:grid-cols-3 gap-4">
                         <Card className="p-4 border-slate-200/60 shadow-sm bg-white/50 backdrop-blur-sm">
                             <div className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <h3 className="tracking-tight text-sm font-medium text-slate-500">Total Entregado</h3>
@@ -174,8 +233,8 @@ export default function AlbaranesPage() {
 
                 {/* Tabs & Search */}
                 <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }} className="w-full">
-                    <div className="flex items-center justify-between mb-4">
-                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-wrap">
+                    <div className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between mb-4">
+                        <TabsList className="bg-slate-100/50 p-1 rounded-xl h-auto flex-nowrap justify-start w-full lg:w-auto overflow-x-auto tira-movil">
                             <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm font-bold text-xs uppercase tracking-wide px-4 py-2">
                                 Todos <span className="ml-2 bg-slate-200 text-slate-600 py-0.5 px-2 rounded-full text-[10px]">{counters?.all || 0}</span>
                             </TabsTrigger>
@@ -190,12 +249,12 @@ export default function AlbaranesPage() {
                             </TabsTrigger>
                         </TabsList>
 
-                        <div className="flex items-center gap-2">
-                            <div className="relative">
+                        <div className="flex items-center gap-2 w-full lg:w-auto">
+                            <div className="relative w-full lg:w-auto">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                                 <Input
                                     placeholder="Buscar albarán..."
-                                    className="pl-9 w-[250px] bg-white border-slate-200 focus:border-purple-500 transition-all font-medium"
+                                    className="pl-9 w-full lg:w-[250px] bg-white border-slate-200 focus:border-purple-500 transition-all font-medium"
                                     value={search}
                                     onChange={(e) => {
                                         setSearch(e.target.value)
@@ -207,7 +266,33 @@ export default function AlbaranesPage() {
                     </div>
 
                     {/* Table */}
-                    <div className="bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-hidden">
+{/* Móvil: tarjetas en vez de tabla (30-11-2026) */}
+                    <div className="lg:hidden space-y-3">
+                        {isLoading ? (
+                            Array.from({ length: 4 }).map((_, i) => <div key={i} className="esqueleto h-28 rounded-2xl" />)
+                        ) : (albaranes || []).length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No hay albaranes con este filtro.</div>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2 escalonado">
+                            {(albaranes || []).map((doc: any) => (
+                            <div key={doc.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-extrabold text-foreground leading-tight truncate">{doc.numero}</p>
+                                        <p className="text-sm text-muted-foreground truncate mt-0.5">{doc.cliente_razon_social}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{(() => { try { return doc.fecha ? format(new Date(doc.fecha), "d MMM yyyy", { locale: es }) : '' } catch { return '' } })()}{doc.pedido_referencia ? ` · Ref. ${doc.pedido_referencia}` : ''}</p>
+                                    </div>
+                                    <p className="font-extrabold tabular-nums shrink-0 text-purple-700 dark:text-purple-300">{formatCurrency(doc.total)}</p>
+                                </div>
+                                <div className="mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-start">{estadoDe(doc)}</div>
+                                <div className="mt-3 pt-3 border-t border-border flex justify-end [&>div]:flex-wrap [&>div]:justify-end">{accionesDe(doc)}</div>
+                            </div>
+                            ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="hidden lg:block bg-white border boundary-slate-200 rounded-3xl shadow-xl shadow-slate-200/20 overflow-x-auto">
                         <Table>
                             <TableHeader className="bg-slate-50/80 backdrop-blur">
                                 <TableRow className="hover:bg-transparent border-b border-slate-100">
@@ -220,7 +305,7 @@ export default function AlbaranesPage() {
                                     <TableHead>
                                         <SortableHeader label="Cliente" columnKey="cliente_razon_social" currentSort={sortConfig} onSort={(k, d) => handleSort(k)} />
                                     </TableHead>
-                                    <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden md:table-cell">Concepto</TableHead>
+                                    <TableHead className="font-bold text-xs uppercase tracking-wider text-slate-400 hidden 2xl:table-cell">Concepto</TableHead>
                                     <TableHead className="text-right font-bold text-xs uppercase tracking-wider text-slate-400">Total</TableHead>
                                     <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Estados</TableHead>
                                     <TableHead className="text-center font-bold text-xs uppercase tracking-wider text-slate-400">Acciones</TableHead>
@@ -265,7 +350,7 @@ export default function AlbaranesPage() {
                                                     <span className="text-[10px] text-slate-400 font-mono mt-0.5">{doc.pedido_referencia || '-'}</span>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="hidden md:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">
+                                            <TableCell className="hidden 2xl:table-cell max-w-[200px] truncate py-4 text-xs font-medium text-slate-500">
                                                 {doc.lineas?.[0]?.descripcion || '-'}
                                             </TableCell>
                                             <TableCell className="text-right py-4 pr-6">
@@ -274,57 +359,10 @@ export default function AlbaranesPage() {
                                                 </span>
                                             </TableCell>
                                             <TableCell className="py-4 text-center">
-                                                <div className="flex flex-col gap-1 items-center">
-                                                    {doc.statuses?.includes('traspasado') && (
-                                                        <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] font-bold">TRASPASADO</Badge>
-                                                    )}
-                                                    {doc.statuses?.includes('pendiente') && (
-                                                        <Badge className="bg-orange-50 text-orange-700 border-orange-200 font-bold text-[10px]">PENDIENTE</Badge>
-                                                    )}
-                                                    {doc.statuses?.includes('enviado') && (
-                                                        <Badge className="bg-blue-50 text-blue-700 border-blue-200 font-bold text-[10px]">ENVIADO</Badge>
-                                                    )}
-                                                    <FirmaEstado tipo="albaran" doc={doc} />
-                                                </div>
+                                                {estadoDe(doc)}
                                             </TableCell>
                                             <TableCell className="py-4 text-center grid place-items-center">
-                                                <div className="flex items-center gap-1">
-                                                    {/* Always Visible View Action */}
-                                                    <DocumentPreviewModal
-                                                        document={doc}
-                                                        type="albaran"
-                                                        onGenerate={async () => {
-                                                            const { generatePDF } = await import('@/lib/pdf-generator')
-                                                            const blobUrl = await generatePDF(doc, 'albaran', 'preview')
-                                                            return blobUrl as string
-                                                        }}
-                                                    />
-                                                    <div className="flex items-center gap-1 opacity-100 group-hover:opacity-100 transition-opacity">
-                                                        <FirmaAcciones tipo="albaran" doc={doc} onCambio={() => queryClient.invalidateQueries({ queryKey: ['albaranes'] })} />
-                                                        {/* Edit Button */}
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-600" onClick={() => { setEditingDoc({ ...doc, lineas: doc.lineas ? JSON.parse(JSON.stringify(doc.lineas)) : [] }); setEditOpen(true) }}>
-                                                            <FileEdit className="h-4 w-4" />
-                                                        </Button>
-
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="h-8 w-8 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                                                            onClick={async () => {
-                                                                if (confirm('¿Eliminar albarán irreversiblemente?')) {
-                                                                    const { deleteDocument } = await import('@/actions/documents')
-                                                                    const res = await deleteDocument(doc.id, 'albaran')
-                                                                    if (res.success) {
-                                                                        toast.success('Albarán eliminado')
-                                                                        queryClient.invalidateQueries({ queryKey: ['albaranes'] })
-                                                                    }
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </div>
-                                                </div>
+                                                {accionesDe(doc)}
                                             </TableCell>
                                         </TableRow>
                                     ))
