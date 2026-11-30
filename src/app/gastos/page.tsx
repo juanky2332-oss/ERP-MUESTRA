@@ -36,6 +36,8 @@ import { ExpenseEditDialog } from '@/components/gastos/expense-edit-dialog'
 import { isOwnCompany, OWN_COMPANY } from '@/lib/company'
 import { PROVEEDOR_PENDIENTE } from '@/lib/expense-supplier'
 import { cn, formatCurrency } from '@/lib/utils'
+import { useEmpresa } from '@/hooks/use-empresa'
+import { moduloActivo } from '@/lib/modulos'
 
 const TODOS = 'all'
 
@@ -54,6 +56,8 @@ export default function GastosPage() {
 
     // Modals state
     const [isUploadOpen, setIsUploadOpen] = useState(false)
+    const { data: empresaActual } = useEmpresa()
+    const conGastosIA = moduloActivo(empresaActual?.modulos, 'gastos_ia')
     const [isManualOpen, setIsManualOpen] = useState(false)
 
     // File Upload state
@@ -154,7 +158,14 @@ export default function GastosPage() {
         try {
             const formData = new FormData()
             formData.append('file', file)
-            const result = await processExpense(formData)
+            let result = await processExpense(formData)
+            if (!result.success && result.duplicado) {
+                if (!window.confirm(`${result.error}
+
+¿Guardarlo igualmente?`)) { toast.info('No se ha guardado: ya estaba registrado.'); return }
+                formData.append('forzar', '1')
+                result = await processExpense(formData)
+            }
 
             if (result.success) {
                 if (result.revisarProveedor) {
@@ -252,10 +263,10 @@ export default function GastosPage() {
                                 </DialogContent>
                             </Dialog>
 
-                            <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+                            {conGastosIA && <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
                                 <DialogTrigger asChild>
                                     <Button className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-lg shadow-rose-500/20 font-bold transition-all hover:scale-105 active:scale-95">
-                                        <Upload className="mr-2 h-4 w-4" /> Subir Factura (OCR)
+                                        <Upload className="mr-2 h-4 w-4" /> Subir foto o PDF (IA)
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent className="sm:max-w-[425px] rounded-2xl">
@@ -281,7 +292,7 @@ export default function GastosPage() {
                                         </Button>
                                     </div>
                                 </DialogContent>
-                            </Dialog>
+                            </Dialog>}
                         </div>
                     </div>
                 </div>

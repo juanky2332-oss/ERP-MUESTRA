@@ -3,6 +3,7 @@
 import OpenAI from 'openai'
 import { getContexto } from '@/lib/auth'
 import { REGLAS_PARTES } from '@/lib/ocr-prompts'
+import { exigirFuncion } from '@/lib/modulos-servidor'
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY
@@ -10,9 +11,10 @@ const openai = new OpenAI({
 
 export async function processDocumentWithOCR(formData: FormData) {
     try {
-        await getContexto()
+        const ctx = await getContexto()
         const file = formData.get('file') as File
         const type = formData.get('type') as string // 'gasto' | 'albaran_firmado'
+        await exigirFuncion(ctx, type === 'albaran_firmado' ? 'firmados' : 'gastos_ia')
 
         if (!file) {
             return { success: false, error: 'No se ha proporcionado ningún archivo.' }

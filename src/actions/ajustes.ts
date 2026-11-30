@@ -30,13 +30,14 @@ export async function getAjustes() {
             empresa, usuarios: usuarios || [], usoIA, auditoria: auditoria || [],
             yo: { userId: ctx.userId, rol: ctx.rol, nombre: ctx.nombre, email: ctx.email },
             puedeAjustes: tienePermiso(ctx.rol, 'ajustes'),
+            planEditable: process.env.PLAN_EDITABLE === '1',
         }
     } catch (e) {
         return { success: false as const, error: mensajeError(e) }
     }
 }
 
-const CAMPOS_EMPRESA = ['nombre', 'nombre_comercial', 'nif', 'email', 'telefono', 'direccion', 'web', 'color_principal', 'color_documentos', 'iban', 'mostrar_iban_factura', 'pie_documentos', 'texto_factura', 'condiciones_presupuesto', 'mensaje_bienvenida', 'plantilla_reclamacion_asunto', 'plantilla_reclamacion_cuerpo', 'ia_activa', 'ia_limite_mensual', 'modulos'] as const
+const CAMPOS_EMPRESA = ['nombre', 'nombre_comercial', 'nif', 'email', 'telefono', 'direccion', 'web', 'color_principal', 'color_documentos', 'iban', 'mostrar_iban_factura', 'pie_documentos', 'texto_factura', 'condiciones_presupuesto', 'mensaje_bienvenida', 'plantilla_reclamacion_asunto', 'plantilla_reclamacion_cuerpo', 'ia_activa', 'ia_limite_mensual', 'modulos', 'asistente_nombre'] as const
 
 export async function guardarEmpresa(datos: any) {
     try {
@@ -44,13 +45,37 @@ export async function guardarEmpresa(datos: any) {
         const payload: any = {}
         for (const k of CAMPOS_EMPRESA) if (k in datos) payload[k] = typeof datos[k] === 'string' ? datos[k].trim() : datos[k]
         if ('modulos' in payload) {
-            const { MODULOS } = await import('@/lib/modulos')
-            payload.modulos = Object.fromEntries(MODULOS.map(m => [m.id, payload.modulos?.[m.id] !== false]))
+            // Lo que se puede encender depende del plan contratado (modulos.plan_contratado), que solo
+            // cambia el proveedor (PLAN_EDITABLE=1, p. ej. en la demo). Apagar se puede siempre.
+            const { MODULOS, FUNCIONES_PLAN, PLANES } = await import('@/lib/modulos')
+            const { data: actual } = await ctx.supabase.from('empresas').select('modulos').eq('id', ctx.empresaId).maybeSingle()
+            let contratado: string | null = actual?.modulos?.plan_contratado ?? null
+            if (process.env.PLAN_EDITABLE === '1' && payload.modulos && 'plan_contratado' in payload.modulos) contratado = payload.modulos.plan_contratado || null
+            const incluido = contratado ? PLANES.find(p => p.id === contratado)?.modulos : null
+            const ids = [...MODULOS.map(m => m.id), ...FUNCIONES_PLAN.map(f => f.id)]
+            const nuevo: Record<string, any> = Object.fromEntries(ids.map(id => [id, payload.modulos?.[id] !== false && (!incluido || incluido[id] !== false)]))
+            if (contratado) nuevo.plan_contratado = contratado
+            payload.modulos = nuevo
         }
         if ('ia_limite_mensual' in payload) payload.ia_limite_mensual = Math.max(0, Number(payload.ia_limite_mensual) || 0)
         for (const c of ['color_principal', 'color_documentos']) if (payload[c] && !/^#[0-9a-f]{6}$/i.test(payload[c])) throw new Error('Color no válido (usa formato #RRGGBB).')
-        const { error } = await ctx.supabase.from('empresas').update(payload).eq('id', ctx.empresaId)
-        if (error) throw error
+        // Cambiar el plan contratado solo lo hace el proveedor (en la demo, PLAN_EDITABLE=1):
+        // la base de datos lo bloquea para los usuarios, así que va con la clave de servicio.
+        let cambiaPlan = false
+        if (payload.modulos && process.env.PLAN_EDITABLE === '1') {
+            const { data: act } = await ctx.supabase.from('empresas').select('modulos').eq('id', ctx.empresaId).maybeSingle()
+            cambiaPlan = (act?.modulos?.plan_contratado ?? null) !== (payload.modulos.plan_contratado ?? null)
+        }
+        if (cambiaPlan) {
+            const { createAdminClient } = await import('@/lib/supabase/server')
+            const { modulos, ...resto } = payload
+            const { error: e1 } = await createAdminClient().from('empresas').update({ modulos }).eq('id', ctx.empresaId)
+            if (e1) throw e1
+            if (Object.keys(resto).length) { const { error: e2 } = await ctx.supabase.from('empresas').update(resto).eq('id', ctx.empresaId); if (e2) throw e2 }
+        } else {
+            const { error } = await ctx.supabase.from('empresas').update(payload).eq('id', ctx.empresaId)
+            if (error) throw error
+        }
         await auditar(ctx, 'empresa_editada', { tipo: 'empresa', id: ctx.empresaId }, payload)
         revalidatePath('/', 'layout')
         return { success: true as const }

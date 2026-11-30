@@ -39,6 +39,16 @@ export interface Accion {
 }
 
 export async function crearAccion(ctx: Contexto, tipo: TipoAccion, payload: any, resumen: string): Promise<Accion> {
+    // Gasto: antes de pedir confirmación se comprueba que no esté ya registrado
+    if (tipo === 'gasto') {
+        const { buscarGastoDuplicado, textoDuplicado } = await import('@/lib/gastos/duplicados')
+        const dup = await buscarGastoDuplicado(ctx, { ...payload, numero_factura: payload.numero ?? null, huella: payload.ocr_data?._huella ?? null }).catch(() => null)
+        resumen = dup ? `⚠️ ${textoDuplicado(dup)} Si lo confirmas, se guardará igualmente.
+
+${resumen}` : `${resumen}
+✅ No estaba repetido.`
+        payload = { ...payload, _posible_duplicado: dup?.numero || null }
+    }
     // Solo una acción pendiente por usuario y tipo: la nueva sustituye a la anterior.
     await ctx.supabase.from('acciones_pendientes')
         .update({ estado: 'cancelada', resuelta_at: new Date().toISOString() })

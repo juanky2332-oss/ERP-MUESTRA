@@ -41,3 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 scripts/pruebas/capturas/
+
+# Accesos y paquetes locales (nunca al repo)
+ACCESO/
+EMPRESA X, S.L. - Facturas*/

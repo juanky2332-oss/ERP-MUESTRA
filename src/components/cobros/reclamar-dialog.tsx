@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Loader2, Mail, Send, Eye, Pencil, Paperclip } from 'lucide-react'
+import { Loader2, Mail, Send, Eye, Pencil, Paperclip, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatCurrency } from '@/lib/utils'
 import { getBorradorReclamacionAction, enviarReclamacionAction } from '@/actions/cobros'
+import { reescribirReclamacion } from '@/actions/reescribir'
 import { EstadoCobroBadge } from './estado-cobro'
 
 /**
@@ -24,6 +25,17 @@ export function ReclamarDialog({ facturaId, open, onOpenChange, onDone }: { fact
     const [para, setPara] = useState('')
     const [asunto, setAsunto] = useState('')
     const [cuerpo, setCuerpo] = useState('')
+    const [tono, setTono] = useState('')
+    const [reescribiendo, setReescribiendo] = useState(false)
+    const reescribir = async (como: string) => {
+        if (!como.trim()) return toast.error('Dime cómo lo quieres (p. ej. «más cercano, que es buen cliente»).')
+        setReescribiendo(true)
+        const r = await reescribirReclamacion(cuerpo, como)
+        setReescribiendo(false)
+        if (!r.success) return toast.error(r.error)
+        setCuerpo(r.cuerpo); setTono('')
+        toast.success('Texto cambiado. Revísalo antes de enviar.')
+    }
 
     useEffect(() => {
         if (!open || !facturaId) return
@@ -82,6 +94,18 @@ export function ReclamarDialog({ facturaId, open, onOpenChange, onDone }: { fact
                                     <Label className="text-xs font-bold uppercase text-muted-foreground">Mensaje</Label>
                                     <Textarea value={cuerpo} onChange={e => setCuerpo(e.target.value)} rows={12} className="mt-1 text-sm leading-relaxed" />
                                     <p className="text-[11px] text-muted-foreground mt-1">La firma de la empresa se añade automáticamente. La plantilla se cambia en Ajustes.</p>
+                                </div>
+                                <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 space-y-2" data-testid="cambiar-tono">
+                                    <p className="text-xs font-bold uppercase text-primary flex items-center gap-1"><Wand2 className="h-3.5 w-3.5" /> Cambiar el tono</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button size="sm" variant="outline" disabled={reescribiendo} onClick={() => reescribir('Más cercano y amable: es un buen cliente y no quiero molestarle')}>Más cercano</Button>
+                                        <Button size="sm" variant="outline" disabled={reescribiendo} onClick={() => reescribir('Más firme y directo, sin perder la educación: ya se le ha avisado antes')}>Más firme</Button>
+                                        <Button size="sm" variant="outline" disabled={reescribiendo} onClick={() => reescribir('Más corto: tres o cuatro líneas')}>Más corto</Button>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Input value={tono} onChange={e => setTono(e.target.value)} placeholder="O dilo con tus palabras: «recuérdale que nos dijo que pagaba el viernes»" onKeyDown={e => e.key === 'Enter' && reescribir(tono)} />
+                                        <Button size="sm" disabled={reescribiendo || !tono.trim()} onClick={() => reescribir(tono)}>{reescribiendo ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Cambiar'}</Button>
+                                    </div>
                                 </div>
                                 <div className="flex justify-end gap-2">
                                     <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>

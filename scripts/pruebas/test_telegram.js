@@ -6,7 +6,7 @@ const http = require('http')
 const { createClient } = require('@supabase/supabase-js')
 const OpenAI = require('openai')
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-const APP = 'http://localhost:3100'
+const APP = process.env.BASE || 'http://localhost:3100'
 const SECRET = 'secret-test'
 
 // ───────── Telegram simulado ─────────
@@ -105,7 +105,7 @@ const limpieza = { users: [], facturas: [], links: [], gastos: [] }
         check('/hoy responde', /Hoy/.test(textos(out)))
         out = await texto(OWNER, '/resumen')
         check('/resumen responde con cifras', /Pendiente de cobro/.test(textos(out)))
-        out = await texto(OWNER, `/cliente ${cli.razon_social.slice(0, 6)}`)
+        out = await texto(OWNER, `/cliente ${cli.razon_social.replace(/,.*$/, "")}`)
         check('/cliente muestra ficha', new RegExp(cli.razon_social).test(textos(out)))
 
         // 4. Marcar pagada con confirmación, método y botón caducado

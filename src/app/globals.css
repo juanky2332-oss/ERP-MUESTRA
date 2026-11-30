@@ -47,97 +47,92 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.85rem;
 
-  /* Modern Pro Palette (Harmonized Blue/Slate) */
-  --background: #F0F4FA;
-  /* Pale Blue-Gray - Soft bridge to sidebar */
-  --foreground: #1E293B;
-  /* Slate 800 */
+  /* 30-11-2026 · Marca IndunexIA / Transforma con IA (los colores de la web y de Instagram):
+     morado #b020ff → #a11cf0, rosa #e05cff, índigo #5b3cff, tinta #1b1029 y noche #0b0614 */
+  --background: #f7f4fc;
+  --foreground: #1b1029;
 
-  --card: #FFFFFF;
-  --card-foreground: #0F172A;
+  --card: #ffffff;
+  --card-foreground: #1b1029;
 
-  --popover: #FFFFFF;
-  --popover-foreground: #0F172A;
+  --popover: #ffffff;
+  --popover-foreground: #1b1029;
 
-  /* Primary: Deep Indigo (Trustworthy & Pro) */
-  --primary: #4338ca;
-  /* Indigo 700 */
-  --primary-foreground: #FFFFFF;
+  --primary: #9a1ae6;
+  --primary-foreground: #ffffff;
 
-  --secondary: #E2E8F0;
-  --secondary-foreground: #0F172A;
+  --secondary: #efe8f8;
+  --secondary-foreground: #1b1029;
 
-  --muted: #F1F5F9;
-  --muted-foreground: #64748B;
+  --muted: #f3eefa;
+  --muted-foreground: #5b4a6e;
 
-  --accent: #E2E8F0;
-  --accent-foreground: #1E293B;
+  --accent: #f0e6fc;
+  --accent-foreground: #2a1740;
 
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
 
-  --border: #CBD5E1;
-  /* Slate 300 - Clear definition without harshness */
-  --input: #E2E8F0;
-  --ring: #6366F1;
+  --border: #e3d8f2;
+  --input: #e6dcf5;
+  --ring: #b020ff;
 
-  /* Sidebar: Deep Metallic Blue (Not Black) */
-  --sidebar: #1e1b4b;
-  /* Indigo 950 - Rich Deep Blue */
-  --sidebar-foreground: #94A3B8;
-  /* Slate 400 */
-  --sidebar-primary: #818cf8;
-  /* Indigo 400 - Pop color on dark */
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #312e81;
-  /* Indigo 900 - Hover state */
-  --sidebar-accent-foreground: #F8FAFC;
-  --sidebar-border: #312e81;
-  /* Border matching hover */
-  --sidebar-ring: #818cf8;
+  /* Menú: la noche de la marca, con el morado de acento */
+  --sidebar: #120c1c;
+  --sidebar-foreground: #b9aacb;
+  --sidebar-primary: #d27bff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #24183a;
+  --sidebar-accent-foreground: #f7f3fd;
+  --sidebar-border: #24183a;
+  --sidebar-ring: #d27bff;
+
+  --chart-1: #a11cf0;
+  --chart-2: #e05cff;
+  --chart-3: #5b3cff;
+  --chart-4: #10b981;
+  --chart-5: #f59e0b;
 }
 
 .dark {
-  --background: #020617;
-  /* Slate 950 */
-  --foreground: #F8FAFC;
+  --background: #0b0a0f;
+  --foreground: #f5f0fb;
 
-  --card: #0F172A;
-  --card-foreground: #F8FAFC;
+  --card: #14111b;
+  --card-foreground: #f5f0fb;
 
-  --popover: #0F172A;
-  --popover-foreground: #F8FAFC;
+  --popover: #14111b;
+  --popover-foreground: #f5f0fb;
 
-  --primary: #6366F1;
-  /* Indigo 500 for dark mode */
-  --primary-foreground: #FFFFFF;
+  --primary: #c56bff;
+  --primary-foreground: #14051f;
 
-  --secondary: #1E293B;
-  --secondary-foreground: #F8FAFC;
+  --secondary: #211a2c;
+  --secondary-foreground: #f5f0fb;
 
-  --muted: #1E293B;
-  --muted-foreground: #94A3B8;
+  --muted: #1c1626;
+  --muted-foreground: #a9a1b4;
 
-  --accent: #1E293B;
-  --accent-foreground: #F8FAFC;
+  --accent: #251b33;
+  --accent-foreground: #f5f0fb;
 
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
+  --destructive: #ff6b6b;
+  --destructive-foreground: #14051f;
 
-  --border: #1E293B;
-  --input: #1E293B;
-  --ring: #6366F1;
+  --border: #2a2236;
+  --input: #2a2236;
+  --ring: #c56bff;
 
-  --sidebar: #020617;
-  --sidebar-foreground: #94A3B8;
-  --sidebar-primary: #6366F1;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1E293B;
-  --sidebar-accent-foreground: #F8FAFC;
-  --sidebar-border: #1E293B;
-  --sidebar-ring: #6366F1;
+  --sidebar: #07060a;
+  --sidebar-foreground: #a9a1b4;
+  --sidebar-primary: #d27bff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1c1626;
+  --sidebar-accent-foreground: #f5f0fb;
+  --sidebar-border: #1c1626;
+  --sidebar-ring: #d27bff;
 }
 
 @layer base {
@@ -188,8 +183,8 @@
   --color-txt-3: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
   --color-card-2: var(--muted);
   --color-borde: var(--border);
-  --color-acento: #7c3aed;
-  --color-acento-suave: color-mix(in oklab, #7c3aed 10%, transparent);
+  --color-acento: var(--primary);
+  --color-acento-suave: color-mix(in oklab, var(--primary) 10%, transparent);
   --color-bien: #059669;
   --color-bien-suave: color-mix(in oklab, #059669 10%, transparent);
   --color-aviso: #b45309;
@@ -200,6 +195,13 @@
 }
 .tabular { font-variant-numeric: tabular-nums; }
 .font-display { letter-spacing: -0.01em; }
+/* Títulos con la letra de la web (Poppins) */
+h1, h2, h3, .font-display, .font-black { font-family: var(--font-poppins), var(--font-geist-sans), system-ui, sans-serif; }
+/* Fondo de marca: brillo suave morado arriba */
+.fondo-marca { background: radial-gradient(1200px 420px at 15% -10%, color-mix(in oklab, #e05cff 16%, transparent), transparent 60%), radial-gradient(900px 380px at 100% 0%, color-mix(in oklab, #5b3cff 12%, transparent), transparent 60%); }
+@keyframes tuerqui-flota { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-4px) rotate(2deg); } }
+.tuerqui-flota { animation: tuerqui-flota 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tuerqui-flota { animation: none; } }
 .degradado { background-image: linear-gradient(120deg, #e05cff 0%, #a11cf0 45%, #5b3cff 100%); }
 .texto-degradado { background-image: linear-gradient(120deg, #f0a6ff 0%, #c56bff 40%, #8f7bff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 @layer components {

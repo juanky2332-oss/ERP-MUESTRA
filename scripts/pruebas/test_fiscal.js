@@ -25,6 +25,9 @@ const check = (n, c, x = '') => { c ? ok++ : fail++; console.log(`${c ? '✅' : 
 const esperar = ms => new Promise(r => setTimeout(r, ms))
 const txt = page => page.evaluate(() => document.body.innerText)
 const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+// Plazos calculados con el propio calendario de la app: la prueba vale cualquier día del año
+let FECHA_303, PER_AVISO, MES_PRES, FIN_AVISO
+let FECHA_303_ES
 
 /** PNG RGB de verdad (sin librerías) para simular la foto de un ticket. */
 function png(w, h) {
@@ -57,6 +60,13 @@ const mockTg = http.createServer((req, res) => {
 })
 
 ;(async () => {
+    const cal = await import(require('url').pathToFileURL(require('path').join(__dirname, '../../src/lib/fiscal/calendario.ts')).href)
+    const hoyCal = hoyMadrid()
+    const cfgCal = cal.configFiscal({ regimen: 'sociedad' })
+    FECHA_303 = cal.vencimientos(cfgCal, hoyCal).find(v => v.modelo === '303').fin
+    FECHA_303_ES = cal.fechaES(FECHA_303)
+    const proximo = cal.avisosFiscales({ ...cfgCal, dias_aviso: 400 }, hoyCal)[0]
+    PER_AVISO = proximo.periodo; MES_PRES = proximo.fin.slice(0, 7); FIN_AVISO = proximo.fin
     const { data: perfil } = await admin.from('perfiles').select('empresa_id, user_id').eq('email', EMAIL_PRUEBA).single()
     const E = perfil.empresa_id
     const { data: emp0 } = await admin.from('empresas').select('fiscal, nombre').eq('id', E).single()
@@ -149,8 +159,8 @@ const mockTg = http.createServer((req, res) => {
         t = await txt(page)
         check('Sección Fiscal en el menú', await page.evaluate(() => [...document.querySelectorAll('nav a')].some(a => a.innerText.trim() === 'Fiscal y asesor')))
         check('Pantalla Fiscal: periodo, KPIs, calendario y configuración', /Fiscal y asesor/.test(t) && /Próximos plazos/.test(t) && /Configuración fiscal/.test(t) && /Paquete para el asesor/.test(t))
-        check('Calendario: 303 del 3T hasta el 20/10/2026', /Modelo 303[\s\S]{0,200}20\/10\/2026/.test(t))
-        check('Periodo por defecto: el del aviso (3T 2026)', await page.$eval('select', s => s.value) === '2026-3T')
+        check(`Calendario: próximo 303 (${PER_AVISO}) hasta el ${FECHA_303_ES}`, t.indexOf('Modelo 303') >= 0 && t.slice(t.indexOf('Modelo 303'), t.indexOf('Modelo 303') + 250).includes(FECHA_303_ES))
+        check('Periodo por defecto: el del aviso o el último trimestre cerrado', [PER_AVISO, '2026-3T'].includes(await page.$eval('select', s => s.value)))
         check('Revisión: avisa del gasto sin factura original', /no tiene la factura original adjunta/.test(t))
         await page.screenshot({ path: path.join(SHOTS, 'fiscal_escritorio.png'), fullPage: true })
 
@@ -240,22 +250,22 @@ const mockTg = http.createServer((req, res) => {
             const { data: link } = await admin.from('telegram_links').select('id, chat_id, notificaciones').eq('user_id', perfil.user_id).eq('linked', true).maybeSingle()
             if (!link) { check('Telegram: hay un chat vinculado para probar', false); throw new Error('sin chat') }
             // Hoy no es día de recordatorio: se fuerza que el aviso empiece justo hoy
-            const dias = Math.round((Date.parse('2026-10-20') - Date.parse(hoyMadrid())) / 86400000)
+            const dias = Math.round((Date.parse(FIN_AVISO) - Date.parse(hoyMadrid())) / 86400000)
             await admin.from('empresas').update({ fiscal: { regimen: 'sociedad', modelos: {}, dias_aviso: Math.max(1, dias), dias_margen_asesor: 10 } }).eq('id', E)
             const cr = await (await fetch(`${APP}/api/cron/diario`, { headers: { Authorization: 'Bearer cron-test' } })).json()
             const msg = salidaTg.find(s => String(s.chat_id) === String(link.chat_id) && /Impuestos/.test(s.text || ''))
             check('Cron: aviso fiscal por Telegram aunque los avisos diarios estén apagados', cr.ok && !!msg, msg?.text || JSON.stringify(cr))
             const botones = msg?.reply_markup?.inline_keyboard?.flat() || []
             const cbEnt = botones.find(b => (b.callback_data || '').startsWith('fse:'))
-            check('Aviso con botones «Preparar facturas» y «Ya entregado»', botones.some(b => /\/fiscal\?periodo=2026-3T/.test(b.url || '')) && !!cbEnt, JSON.stringify(botones))
+            check('Aviso con botones «Preparar facturas» y «Ya entregado»', botones.some(b => (b.url || '').includes('/fiscal?periodo=' + PER_AVISO)) && !!cbEnt, JSON.stringify(botones))
             const r = await fetch(`${APP}/api/telegram/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': 'secret-test' }, body: JSON.stringify({ update_id: Date.now(), callback_query: { id: 'cbf1', from: { id: Number(link.chat_id), first_name: 'Prueba' }, message: { message_id: 5001, chat: { id: Number(link.chat_id) }, text: msg?.text || '' }, data: cbEnt?.callback_data } }) })
             await esperar(2500)
-            const { data: ent } = await admin.from('fiscal_entregas').select('clave').eq('empresa_id', E).eq('clave', '2026-3T|2026-10').maybeSingle()
+            const { data: ent } = await admin.from('fiscal_entregas').select('clave').eq('empresa_id', E).eq('clave', `${PER_AVISO}|${MES_PRES}`).maybeSingle()
             check('Pulsar «Ya entregado» en Telegram lo registra', r.ok && !!ent)
             const antes = salidaTg.length
             await fetch(`${APP}/api/cron/diario`, { headers: { Authorization: 'Bearer cron-test' } })
             check('Una vez entregado, el cron ya no avisa de ese periodo', !salidaTg.slice(antes).some(s => /Impuestos/.test(s.text || '')))
-            await admin.from('fiscal_entregas').delete().eq('empresa_id', E).eq('clave', '2026-3T|2026-10')
+            await admin.from('fiscal_entregas').delete().eq('empresa_id', E).eq('clave', `${PER_AVISO}|${MES_PRES}`)
         }
     } catch (e) {
         console.error('ERROR EN TEST', e); fail++

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Calculator, TrendingUp, TrendingDown, RefreshCw, Plus, Trash2, Wand2, FileText, Package, Save, Copy, Loader2, Info, Scale, Settings2, History, Minus } from 'lucide-react'
+import { Calculator, TrendingUp, TrendingDown, RefreshCw, Plus, Trash2, Wand2, FileText, Package, Save, Copy, Loader2, Info, Scale, Settings2, History, Minus, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ClientCombobox } from '@/components/contacts/client-combobox'
 import { DiagramaForma } from '@/components/calculadora/diagrama-forma'
+import { CosteTrabajo } from '@/components/calculadora/coste-trabajo'
+import type { EntradaTrabajo } from '@/lib/calculadora/trabajo'
 import { cn, formatCurrency } from '@/lib/utils'
 import { toast } from 'sonner'
 import { MATERIALES, FAMILIAS, MAQUINAS, TRATAMIENTOS, INDICES_REFERENCIA, precioConMercado, materialPorId, type Material } from '@/lib/calculadora/materiales'
@@ -71,6 +73,8 @@ export default function CalculadoraPage() {
     const [descManual, setDescManual] = useState<string | null>(null)
     const [clienteId, setClienteId] = useState('')
     const [guardando, setGuardando] = useState(false)
+    const [pestana, setPestana] = useState('trabajo')
+    const [entradaTrabajo, setEntradaTrabajo] = useState<EntradaTrabajo | null>(null)
 
     const cargar = useCallback(async () => {
         const r = await getCalculadora()
@@ -102,6 +106,7 @@ export default function CalculadoraPage() {
         setTaladros((e.taladros || []).map((t: any) => ({ ...t, id: uid() })))
         if (e.tratamientos?.length) setTratamientos(e.tratamientos)
         setPrecioManual(''); setDescManual(null)
+        setPestana('calculo')
         toast.success(`Pieza «${d.nombre}» cargada desde el plano. Revisa operaciones y tiempos.`)
     }, [cargando])
 
@@ -175,6 +180,8 @@ export default function CalculadoraPage() {
 
     const cargarDelHistorial = (h: any) => {
         const e = h.entrada || {}
+        if (e.modo === 'trabajo') { setEntradaTrabajo({ ...e }); setPestana('trabajo'); toast.success(`Cálculo «${h.nombre}» cargado`); return }
+        setPestana('calculo')
         setNombre(h.nombre); setMaterialId(e.materialId || 'c45'); setForma(e.forma); setPerfil(e.perfil || { serie: 'IPE', talla: '200' })
         setDims(Object.fromEntries(Object.entries(e.final || {}).map(([k, v]) => [k, String(v)])))
         setSecc(String(e.sobremedida?.seccion ?? 0)); setLargo(String(e.sobremedida?.largo ?? 0)); setComercial(!!e.sobremedida?.redondearComercial)
@@ -192,21 +199,25 @@ export default function CalculadoraPage() {
         <div className="space-y-5 animate-in fade-in duration-300">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2"><Calculator className="h-7 w-7 text-primary" /> Calculadora de mecanizado</h1>
-                    <p className="text-muted-foreground mt-1">Peso de cualquier pieza en cualquier material, coste de material al precio de hoy, tiempos de máquina y precio para presupuestar.</p>
+                    <h1 className="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2"><Calculator className="h-7 w-7 text-primary" /> Calculadora de costes</h1>
+                    <p className="text-muted-foreground mt-1">Lo que te cuesta cada trabajo o pieza (material, horas y otros costes), con tu margen, y el presupuesto en un clic.</p>
                 </div>
             </div>
 
-            <MercadoHoy mercado={mercado} puedeEditar={datos?.puedeEditar} onActualizado={cargar} />
-
-            <Tabs defaultValue="calculo">
-                <TabsList>
-                    <TabsTrigger value="calculo"><Calculator className="h-4 w-4 mr-1" /> Calcular pieza</TabsTrigger>
+            <Tabs value={pestana} onValueChange={setPestana}>
+                <TabsList className="flex-wrap h-auto">
+                    <TabsTrigger value="trabajo"><Wrench className="h-4 w-4 mr-1" /> Coste de un trabajo</TabsTrigger>
+                    <TabsTrigger value="calculo"><Calculator className="h-4 w-4 mr-1" /> Pieza mecanizada</TabsTrigger>
                     <TabsTrigger value="precios"><Settings2 className="h-4 w-4 mr-1" /> Mis precios y tarifas</TabsTrigger>
                     <TabsTrigger value="historial"><History className="h-4 w-4 mr-1" /> Historial</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="calculo" className="pt-4">
+                <TabsContent value="trabajo" className="pt-4">
+                    <CosteTrabajo datos={datos} cargarEntrada={entradaTrabajo} onGuardado={cargar} />
+                </TabsContent>
+
+                <TabsContent value="calculo" className="pt-4 space-y-4">
+                    <MercadoHoy mercado={mercado} puedeEditar={datos?.puedeEditar} onActualizado={cargar} />
                     <div className="grid xl:grid-cols-[1fr_400px] gap-5 items-start">
                         <div className="space-y-4">
                             {/* 1. Pieza y material */}

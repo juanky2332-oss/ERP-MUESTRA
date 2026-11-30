@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754" viewBox="0 0 1240 1754" font-family="Arial, Helvetica, sans-serif" fill="#111">
+  <rect width="1240" height="1754" fill="#fff"/>
+  <rect x="80" y="80" width="90" height="90" rx="14" fill="#0f766e"/><text x="125" y="140" font-size="44" font-weight="bold" fill="#fff" text-anchor="middle">SE</text>
+  <text x="190" y="118" font-size="34" font-weight="bold">SUMINISTROS EJEMPLO, S.L.</text>
+  <text x="190" y="152" font-size="20" fill="#555">Material eléctrico e industrial · CIF B12345674</text>
+  <text x="190" y="180" font-size="20" fill="#555">Pol. Ind. Ficticio, parcela 12 · 30000 Murcia</text>
+  <text x="1160" y="118" font-size="44" font-weight="bold" text-anchor="end" fill="#0f766e">FACTURA</text>
+  <text x="1160" y="160" font-size="22" text-anchor="end">Nº F-2026/0123</text>
+  <text x="1160" y="190" font-size="22" text-anchor="end">Fecha: 14/10/2026</text>
+  <rect x="80" y="250" width="520" height="170" fill="#f3f4f6"/>
+  <text x="100" y="285" font-size="18" fill="#555">CLIENTE</text>
+  <text x="100" y="320" font-size="24" font-weight="bold">TALLERES DEMO, S.L.</text>
+  <text x="100" y="352" font-size="20">CIF B00000000</text>
+  <text x="100" y="382" font-size="20">Polígono Ejemplo, nave 1 · Murcia</text>
+  <text x="680" y="285" font-size="18" fill="#555">SU PEDIDO</text><text x="680" y="320" font-size="24">PED-881</text>
+  <text x="680" y="360" font-size="18" fill="#555">VENCIMIENTO</text><text x="680" y="392" font-size="24">13/11/2026</text>
+  <rect x="80" y="470" width="1080" height="50" fill="#0f766e"/>
+  <g font-size="20" fill="#fff" font-weight="bold"><text x="100" y="503">Concepto</text><text x="760" y="503" text-anchor="end">Cant.</text><text x="930" y="503" text-anchor="end">Precio</text><text x="1140" y="503" text-anchor="end">Importe</text></g>
+  <g font-size="21">
+    <text x="100" y="570">Contactor tripolar 9 A bobina 24 V DC</text><text x="760" y="570" text-anchor="end">4</text><text x="930" y="570" text-anchor="end">18,50</text><text x="1140" y="570" text-anchor="end">74,00</text>
+    <text x="100" y="620">Guardamotor 4-6,3 A</text><text x="760" y="620" text-anchor="end">2</text><text x="930" y="620" text-anchor="end">42,00</text><text x="1140" y="620" text-anchor="end">84,00</text>
+    <text x="100" y="670">Cable H07V-K 2,5 mm² (rollo 100 m)</text><text x="760" y="670" text-anchor="end">3</text><text x="930" y="670" text-anchor="end">39,00</text><text x="1140" y="670" text-anchor="end">117,00</text>
+    <text x="100" y="720">Armario metálico IP65 600×400×200</text><text x="760" y="720" text-anchor="end">1</text><text x="930" y="720" text-anchor="end">165,00</text><text x="1140" y="720" text-anchor="end">165,00</text>
+  </g>
+  <line x1="80" y1="760" x2="1160" y2="760" stroke="#ddd" stroke-width="2"/>
+  <g font-size="22"><text x="860" y="820">Base imponible</text><text x="1140" y="820" text-anchor="end">440,00 €</text>
+  <text x="860" y="860">IVA 21 %</text><text x="1140" y="860" text-anchor="end">92,40 €</text></g>
+  <rect x="840" y="885" width="320" height="60" fill="#0f766e"/><text x="860" y="925" font-size="26" font-weight="bold" fill="#fff">TOTAL</text><text x="1140" y="925" font-size="28" font-weight="bold" fill="#fff" text-anchor="end">532,40 €</text>
+  <text x="80" y="1040" font-size="20" fill="#555">Forma de pago: transferencia a 30 días · ES00 0000 0000 0000 0000 0000</text>
+  <text x="80" y="1660" font-size="16" fill="#999">Documento de ejemplo con datos inventados para demostración. Empresa ficticia.</text>
+</svg>

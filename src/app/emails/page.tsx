@@ -332,7 +332,7 @@
       return (
           <div className="max-w-6xl mx-auto space-y-6">
               <h1 className="text-3xl font-bold tracking-tight text-gray-900 flex items-center gap-3">
-                  <Mail className="text-[#1E88E5]" /> Envío de Documentos
+                  <Mail className="text-primary" /> Envío de Documentos
               </h1>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -340,7 +340,7 @@
                       <Card className="h-fit">
                           <CardHeader className="pb-3">
                               <CardTitle className="text-lg flex items-center gap-2">
-                                  <User className="h-5 w-5 text-[#1E88E5]" />
+                                  <User className="h-5 w-5 text-primary" />
                                   Filtrar por Cliente
                               </CardTitle>
                           </CardHeader>
@@ -412,7 +412,7 @@
                               <div className="space-y-2">
                                   <Label className="text-xs uppercase text-gray-400 font-bold">Facturas</Label>
                                   <Select onValueChange={(val: string) => addDocumentAttachment('factura', val)}>
-                                      <SelectTrigger className="border-[#1E88E5]/30">
+                                      <SelectTrigger className="border-primary/30">
                                           <SelectValue placeholder="Seleccionar factura..." />
                                       </SelectTrigger>
                                       <SelectContent>
@@ -429,7 +429,7 @@
                               <div className="space-y-2">
                                   <Label className="text-xs uppercase text-gray-400 font-bold">Albaranes</Label>
                                   <Select onValueChange={(val: string) => addDocumentAttachment('albaran', val)}>
-                                      <SelectTrigger className="border-[#1E88E5]/30">
+                                      <SelectTrigger className="border-primary/30">
                                           <SelectValue placeholder="Seleccionar albarán..." />
                                       </SelectTrigger>
                                       <SelectContent>
@@ -446,7 +446,7 @@
                               <div className="space-y-2">
                                   <Label className="text-xs uppercase text-gray-400 font-bold">Presupuestos</Label>
                                   <Select onValueChange={(val: string) => addDocumentAttachment('presupuesto', val)}>
-                                      <SelectTrigger className="border-[#1E88E5]/30">
+                                      <SelectTrigger className="border-primary/30">
                                           <SelectValue placeholder="Seleccionar presupuesto..." />
                                       </SelectTrigger>
                                       <SelectContent>
@@ -597,8 +597,8 @@
                                                       }
                                                   }}
                                               />
-                                              <Label htmlFor="add-attach" className="flex items-center justify-center p-2 border-2 border-dashed rounded-lg text-sm text-gray-500 hover:border-[#1E88E5]
-  hover:text-[#1E88E5] cursor-pointer transition-colors h-10">
+                                              <Label htmlFor="add-attach" className="flex items-center justify-center p-2 border-2 border-dashed rounded-lg text-sm text-gray-500 hover:border-primary
+  hover:text-primary cursor-pointer transition-colors h-10">
                                                   <Paperclip className="h-3 w-3 mr-2" /> Adjuntar otro archivo
                                               </Label>
                                           </div>
@@ -606,7 +606,7 @@
                                   </div>
 
                                   <div className="pt-4 flex justify-end">
-                                      <Button type="submit" disabled={loading} className="bg-[#1E88E5] hover:bg-[#1565C0] w-full md:w-auto">
+                                      <Button type="submit" disabled={loading} className="bg-primary hover:bg-primary/90 w-full md:w-auto">
                                           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
                                           {loading ? 'Enviando...' : 'Enviar Correo'}
                                       </Button>

@@ -34,7 +34,7 @@ export function PriceCalculator({ onCalculate }: { onCalculate: (price: number) 
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 ml-1 text-gray-400 hover:text-[#1E88E5]">
+                <Button variant="ghost" size="icon" className="h-8 w-8 ml-1 text-gray-400 hover:text-primary">
                     <Calculator className="h-4 w-4" />
                 </Button>
             </PopoverTrigger>
@@ -81,11 +81,11 @@ export function PriceCalculator({ onCalculate }: { onCalculate: (price: number) 
                             />
                         </div>
                         <div className="pt-2 border-t mt-2">
-                            <div className="flex justify-between font-bold text-[#1E88E5] mb-4">
+                            <div className="flex justify-between font-bold text-primary mb-4">
                                 <span>Precio Calculado:</span>
                                 <span>{calculatedPrice.toLocaleString('es-ES')} €</span>
                             </div>
-                            <Button className="w-full bg-[#1E88E5]" onClick={handleApply}>
+                            <Button className="w-full bg-primary" onClick={handleApply}>
                                 Aplicar al Documento
                             </Button>
                         </div>

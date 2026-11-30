@@ -10,7 +10,7 @@ export default async function CalculadoraLayout({ children }: { children: React.
     const ctx = await getContexto()
     const { data: e } = await ctx.supabase.from('empresas').select('modulos').eq('id', ctx.empresaId).maybeSingle()
     if (!moduloActivo(e?.modulos, 'calculadora_mecanizado')) {
-        return <EmptyState icon={Calculator} title="Módulo no activado" description="La calculadora de mecanizado es un módulo opcional. Actívalo en Ajustes → Módulos si tu empresa lo necesita." actionLabel="Ir a Ajustes" actionHref="/ajustes" />
+        return <EmptyState icon={Calculator} title="Módulo no activado" description="La calculadora de costes es un módulo opcional. Actívalo en Ajustes → Módulos si tu empresa lo necesita." actionLabel="Ir a Ajustes" actionHref="/ajustes" />
     }
     return children
 }

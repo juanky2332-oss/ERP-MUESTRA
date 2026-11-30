@@ -32,7 +32,7 @@ const check = (n, c, x = '') => { c ? ok++ : fail++; console.log(`${c ? '✅' : 
     try {
         // 1) Factura con IVA 0 % (inversión del sujeto pasivo) y precios con 3 decimales
         let h = []
-        let d = await chat(h, 'Hazme una factura para EMPRESA A con 3 unidades de "Soporte mecanizado" a 12,345 € y 7 de "Tornillo especial" a 0,333 €, con IVA 0% porque es inversión del sujeto pasivo')
+        let d = await chat(h, 'Hazme una factura para CLIENTE DEMO 1 con 3 unidades de "Soporte mecanizado" a 12,345 € y 7 de "Tornillo especial" a 0,333 €, con IVA 0% porque es inversión del sujeto pasivo')
         check('El Maikel prepara la factura', d.accion?.tipo === 'documento', d.content)
         if (d.accion) {
             const r = await confirmar(d.accion.id)
@@ -70,7 +70,7 @@ const check = (n, c, x = '') => { c ? ok++ : fail++; console.log(`${c ? '✅' : 
         } else check('El Maikel prepara el gasto de alquiler', false, d.content)
 
         // 4) Borrado de facturas: solo la última de la serie y no enviada
-        const { data: cli } = await admin.from('contactos').select('*').eq('empresa_id', perfil.empresa_id).ilike('razon_social', 'EMPRESA A%').limit(1).single()
+        const { data: cli } = await admin.from('contactos').select('*').eq('empresa_id', perfil.empresa_id).ilike('razon_social', 'CLIENTE DEMO 1%').limit(1).single()
         const { data: alb } = await admin.from('albaranes').insert({ empresa_id: perfil.empresa_id, numero: 'ALB-96-2026', fecha: '2026-10-01', cliente_id: cli.id, cliente_razon_social: cli.razon_social, lineas: [{ descripcion: 'Prueba borrado', cantidad: 1, precio_unitario: 10, importe: 10 }], subtotal: 10, base_imponible: 10, iva_porcentaje: 21, iva_importe: 2.1, total: 12.1, statuses: ['pendiente'] }).select().single()
         limpiar.albaranes.push(alb.id)
         h = []

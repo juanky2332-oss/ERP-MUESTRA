@@ -212,7 +212,7 @@ async function facturaDeAlbaran(ctx: Pick<Contexto, 'supabase'>, albaranId: stri
 /** Registra un documento firmado (ya subido al almacenamiento privado) y, si se indica, lo une. */
 export async function registrarFirmado(ctx: Contexto, p: {
     archivo_url: string; archivo_nombre?: string | null; archivo_tipo?: string | null
-    datos: Partial<DatosFirmado>; albaran_id?: string | null; factura_id?: string | null; origen?: 'web' | 'telegram' | 'ia'
+    datos: Partial<DatosFirmado>; albaran_id?: string | null; factura_id?: string | null; origen?: 'web' | 'telegram' | 'ia' | 'pantalla'
 }) {
     const d = p.datos || {}
     let facturaId = p.factura_id || null

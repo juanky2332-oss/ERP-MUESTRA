@@ -179,9 +179,9 @@ export async function guardarCalculo(datos: {
         if (datos.anadirCatalogo) {
             const precioCoste = Math.round((datos.resultado?.costeUnidad || 0) * 100) / 100
             const { error } = await ctx.supabase.from('catalogo').insert({
-                empresa_id: ctx.empresaId, tipo: 'producto', nombre: datos.nombre || 'Pieza mecanizada', descripcion: datos.descripcionLinea,
-                categoria: 'Piezas mecanizadas', unidad: 'ud', precio_coste: precioCoste, precio_venta: datos.precioUnidad, iva_porcentaje: 21,
-                notas: 'Creado desde la calculadora de mecanizado',
+                empresa_id: ctx.empresaId, tipo: datos.entrada?.modo === 'trabajo' ? 'servicio' : 'producto', nombre: datos.nombre || 'Pieza mecanizada', descripcion: datos.descripcionLinea,
+                categoria: datos.entrada?.modo === 'trabajo' ? 'Trabajos y servicios' : 'Piezas mecanizadas', unidad: 'ud', precio_coste: precioCoste, precio_venta: datos.precioUnidad, iva_porcentaje: 21,
+                notas: 'Creado desde la calculadora de costes',
             })
             if (error) throw error
         }

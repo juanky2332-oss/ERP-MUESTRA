@@ -21,6 +21,11 @@ import { informeEmpresa } from '@/lib/informes/servidor'
 import { variacion } from '@/lib/informes/calcular'
 import { leerDocumentoFirmado, sugerirVinculos, estadoFirmas, dossierFactura, etiquetaTipo } from '@/lib/firmados/servidor'
 import { moduloActivo } from '@/lib/modulos'
+import { empresaTiene, nombreAsistente } from '@/lib/modulos-servidor'
+import { huellaArchivo } from '@/lib/gastos/duplicados'
+import { crearPlanoDesdeArchivos } from '@/lib/plano-ia/servidor'
+import { archivarDocumento } from '@/lib/documentos-ia/servidor'
+import { TIPOS as TIPOS_DOC } from '@/lib/documentos-ia/orden'
 import type { ArchivoPedido } from '@/lib/ai/erp-assistant'
 import { AVISOS, preferencias, esClavePreferencia, type ClaveAviso } from '@/lib/telegram/preferencias'
 
@@ -93,7 +98,7 @@ function tecladoInicio(ctx: Contexto): Teclado {
 }
 
 async function panelInicio(s: Sesion) {
-    await enviar(s.chatId, `Hola, <b>${esc(s.ctx.nombre.split(" ")[0])}</b>, soy <b>El Maikel</b> 👋 ¿Qué quieres consultar o registrar?\n\n<i>También puedes escribirme o mandarme un audio en lenguaje normal, o una foto de un ticket.</i>`, tecladoInicio(s.ctx))
+    await enviar(s.chatId, `Hola, <b>${esc(s.ctx.nombre.split(" ")[0])}</b>, soy <b>${esc(await nombreAsistente(s.ctx))}</b> 👋 ¿Qué quieres consultar o registrar?\n\n<i>También puedes escribirme o mandarme un audio en lenguaje normal, o una foto de un ticket.</i>`, tecladoInicio(s.ctx))
 }
 
 const AYUDA = `<b>Cómo usar el bot</b>
@@ -113,6 +118,8 @@ const AYUDA = `<b>Cómo usar el bot</b>
 <b>Registrar</b>
 /pagada F-42 — marcar una factura como cobrada
 /firmado — subir un albarán o parte firmado (o manda la foto con «firmado» en el pie)
+/plano — presupuesto desde un plano o foto con medidas (o manda la foto con «plano» en el pie) · módulo extra
+/documentos — archivar facturas y albaranes de proveedor (foto con «proveedor» en el pie) · módulo extra
 📷 Foto de un ticket o factura de proveedor → borrador de gasto
 📷 Foto de un justificante con la palabra «pagada» → cobro
 🎙️ Nota de voz → la transcribo y la proceso
@@ -555,6 +562,10 @@ async function prepararReclamacion(s: Sesion, facturaId: string) {
 
 const PALABRAS_PAGO = /pagad|cobrad|justificante|transferencia|bizum|comprobante|ingreso|pag[oó]/i
 const PALABRAS_FIRMADO = /firmad|firma\b|parte|albar[aá]n|entregad|recib[ií]|conforme|recepci[oó]n/i
+// 30-11-2026: módulos extra por Telegram (lo que enseñan los reels)
+const PALABRAS_PLANO = /\bplanos?\b|croquis|presupu[eé]st(a|ame|o desde)/i
+const PALABRAS_ARCHIVO = /proveedor|archiv|documentos?\b|gestor[ií]a/i
+const textoError = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String((e as any).message) : 'error inesperado')
 
 async function extraerDatosJustificante(s: Sesion, buffer: Buffer, tipo: string): Promise<{ numero_factura?: string; importe?: number; fecha?: string; metodo?: string }> {
     if (!process.env.OPENAI_API_KEY || tipo.includes('pdf')) return {}
@@ -623,15 +634,57 @@ async function recibirArchivo(s: Sesion, message: any) {
         return enviar(s.chatId, `📎 Justificante guardado.${extra}\n¿De qué factura es? Escribe el número (p. ej. <code>F-42</code>).`)
     }
 
+    // 3a) Plano, croquis o foto con medidas → presupuesto con los precios de la empresa (módulo extra).
+    if (estado.esperando === 'plano' || PALABRAS_PLANO.test(caption)) {
+        await guardarEstado(s, null)
+        if (!(await empresaTiene(s.ctx, 'presupuesto_plano'))) return enviar(s.chatId, '🔒 «Presupuesto desde plano» es un módulo extra que tu empresa no tiene activo.')
+        if (!tienePermiso(s.ctx.rol, 'presupuestos')) return enviar(s.chatId, 'Tu rol no permite hacer presupuestos.')
+        await enviar(s.chatId, '📐 Leyendo el plano y calculando con <b>tus</b> precios… (1-2 minutos)')
+        await escribiendo(s.chatId)
+        try {
+            const r = await crearPlanoDesdeArchivos(s.ctx, [{ nombre: message.document?.file_name || `plano.${ext}`, tipo, datos: archivo.buffer }], { indicaciones: caption.replace(PALABRAS_PLANO, ' ').trim(), origen: 'telegram' })
+            const dudas = r.dudas.length ? '\n\n❓ <b>Falta confirmar</b> (cambia el precio):\n' + r.dudas.slice(0, 4).map(d => '• ' + esc(d)).join('\n') : ''
+            return enviar(s.chatId, `📐 <b>${esc(r.titulo)}</b>\nTotal: <b>${euro(r.total)}</b> (base ${euro(r.base)})${dudas}\n\nRevísalo y pásalo a presupuesto con tu logo en un clic:`, [[{ text: '📐 Abrir y revisar', url: `${APP_URL()}/planos/${r.id}` }], [{ text: '🏠 Inicio', callback_data: 'm:inicio' }]])
+        } catch (e) {
+            return enviar(s.chatId, `No he podido hacer el presupuesto: ${esc(textoError(e))}`)
+        }
+    }
+
+    // 3b) Facturas, tickets o albaranes de PROVEEDOR para archivar (módulo extra «Documentos»): pie «proveedor», «archiva»…
+    if (PALABRAS_ARCHIVO.test(caption)) {
+        if (!(await empresaTiene(s.ctx, 'documentos'))) return enviar(s.chatId, '🔒 «Documentos» es un módulo extra que tu empresa no tiene activo.')
+        if (!tienePermiso(s.ctx.rol, 'gastos')) return enviar(s.chatId, 'Tu rol no permite archivar documentos de proveedores.')
+        await enviar(s.chatId, '🗂 Leyendo y archivando…')
+        try {
+            const { doc: d, nuevo } = await archivarDocumento(s.ctx, { datos: archivo.buffer, tipo, nombre: message.document?.file_name || `documento.${ext}` }, 'telegram')
+            if (!nuevo) return enviar(s.chatId, `Ese archivo ya estaba archivado: ${esc(d.carpeta.join(' / '))} / ${esc(d.nombre)}`)
+            const lineas = [
+                `🗂 <b>${esc(TIPOS_DOC[d.datos.tipo].nombre)}</b> · ${esc(d.datos.proveedor || 'sin proveedor')}${d.datos.cif ? ` (${esc(d.datos.cif)})` : ''}`,
+                `Nº ${esc(d.datos.numero || '—')} · ${esc(d.datos.fecha ? d.datos.fecha.split('-').reverse().join('/') : 'sin fecha')}`,
+                d.datos.total != null ? `Base ${euro(d.datos.base || 0)} · IVA ${euro(d.datos.iva || 0)} · <b>Total ${euro(d.datos.total)}</b>` : '',
+                `📁 ${esc(d.carpeta.join(' / '))}`,
+                d.gasto_numero ? `🧾 Pasado a Gastos como ${esc(d.gasto_numero.split(' / ')[0])} (sin revisar)` : '',
+                d.repetido ? `⚠️ ${esc(d.repetido)}` : '',
+                ...d.avisos.map(a => `⚠️ ${esc(a)}`),
+                !d.avisos.length && !d.repetido ? '✅ Cuentas comprobadas.' : '',
+            ].filter(Boolean)
+            return enviar(s.chatId, lineas.join('\n'), [[{ text: '🗂 Ver el archivo', url: `${APP_URL()}/documentos` }]])
+        } catch (e) {
+            return enviar(s.chatId, `No he podido archivarlo: ${esc(textoError(e))}`)
+        }
+    }
+
     // 3) Albarán o parte FIRMADO (pie «firmado/parte/albarán…» o se estaba esperando).
     if (estado.esperando === 'firmado' || PALABRAS_FIRMADO.test(caption)) {
         const fijo = estado.esperando === 'firmado' ? estado.albaranId || null : null
         await guardarEstado(s, null)
+        if (!(await empresaTiene(s.ctx, 'firmados'))) return enviar(s.chatId, '🔒 Albaranes y partes firmados no está incluido en tu plan (Ajustes → Módulos).')
         return recibirFirmado(s, archivo, tipo, ext, message.document?.file_name || `firmado.${ext}`, fijo)
     }
 
     // 4) Por defecto: ticket o factura de proveedor → borrador de gasto.
     if (!tienePermiso(s.ctx.rol, 'gastos')) return enviar(s.chatId, 'Tu rol no permite registrar gastos. Si es un justificante de pago, reenvíalo escribiendo «pagada» en el pie de la foto.')
+    if (!(await empresaTiene(s.ctx, 'gastos_ia'))) return enviar(s.chatId, '🔒 Los gastos por foto con IA no están incluidos en tu plan. Regístralo a mano en el ERP → Gastos.')
     const cupo = await comprobarCupoIA(s.ctx)
     if (!cupo.ok) return enviar(s.chatId, cupo.mensaje)
     await enviar(s.chatId, '🔎 Leyendo el documento…')
@@ -648,7 +701,7 @@ async function recibirArchivo(s: Sesion, message: any) {
         base_imponible: num(d.base_imponible), iva_porcentaje: num(d.iva_porcentaje), iva_importe: num(d.iva_importe),
         retencion_porcentaje: num(d.retencion_porcentaje), retencion_importe: num(d.retencion_importe),
         total: num(d.total) ?? ((num(d.base_imponible) || 0) + (num(d.iva_importe) || 0) - Math.abs(num(d.retencion_importe) || 0)),
-        categoria: null, archivo_url: sub.url, ocr_data: { ...d, _proveedor_resuelto: prov },
+        categoria: null, archivo_url: sub.url, ocr_data: { ...d, _proveedor_resuelto: prov, _huella: huellaArchivo(archivo.buffer) },
     }
     if (!(Number(payload.total) > 0)) {
         await guardarEstado(s, null)
@@ -803,6 +856,15 @@ async function procesarTexto(s: Sesion, texto: string) {
             await guardarEstado(s, { esperando: 'firmado', desde: new Date().toISOString() })
             return enviar(s.chatId, '✍️ Mándame la <b>foto o el PDF</b> del albarán o parte firmado por el cliente. Lo leo y te pregunto a qué albarán o factura lo unimos.')
         }
+        case '/plano': {
+            if (!(await empresaTiene(s.ctx, 'presupuesto_plano'))) return enviar(s.chatId, '🔒 «Presupuesto desde plano» es un módulo extra que tu empresa no tiene activo.')
+            await guardarEstado(s, { esperando: 'plano', desde: new Date().toISOString() })
+            return enviar(s.chatId, '📐 Mándame el <b>plano, el croquis o una foto con medidas</b> (foto o PDF). Si quieres, escribe en el pie la cantidad o el material. Te devuelvo el presupuesto con tus precios.')
+        }
+        case '/documentos': {
+            if (!(await empresaTiene(s.ctx, 'documentos'))) return enviar(s.chatId, '🔒 «Documentos» es un módulo extra que tu empresa no tiene activo.')
+            return enviar(s.chatId, '🗂 Mándame las fotos o PDF de facturas, tickets y albaranes de <b>proveedor</b> con la palabra «proveedor» en el pie. Los leo, compruebo las cuentas y los repetidos, y los archivo en su carpeta.', [[{ text: '🗂 Ver el archivo', url: `${APP_URL()}/documentos` }]])
+        }
         case '/expediente': return arg ? procesarConIA(s, `Pásame el expediente de la factura ${arg}`) : enviar(s.chatId, 'Escribe la factura: <code>/expediente F-42</code>')
         case '/desvincular': return enviar(s.chatId, '¿Seguro que quieres desconectar este chat del ERP?', [[{ text: 'Sí, desvincular', callback_data: 'desv:si' }, { text: 'No', callback_data: 'm:inicio' }]])
     }
@@ -819,6 +881,7 @@ async function buscarYMostrarFactura(s: Sesion, numero: string) {
 }
 
 async function procesarConIA(s: Sesion, texto: string) {
+    if (!(await empresaTiene(s.ctx, 'asistente'))) return enviar(s.chatId, 'Usa los botones o los comandos (escribe /ayuda). Escribir con tus palabras al asistente con IA va incluido en el plan Pro.', botonesNav)
     await escribiendo(s.chatId)
     const historial: ChatMessage[] = Array.isArray(s.link.conversation) ? s.link.conversation : []
     const mensajes: ChatMessage[] = [...historial, { role: 'user', content: texto }]
@@ -1098,6 +1161,10 @@ export async function procesarUpdate(update: any) {
     } catch (e: any) {
         if (cb) await responderCallback(cb.id)
         return enviar(chatId, `⚠️ ${esc(e?.message || 'Tu usuario ya no tiene acceso al ERP.')}`)
+    }
+    if (!(await empresaTiene(ctx, 'telegram'))) {
+        if (cb) await responderCallback(cb.id)
+        return enviar(chatId, '🔒 Telegram no está incluido en el plan de tu empresa. Se activa en el ERP → Ajustes → Módulos.')
     }
     const s: Sesion = { ctx, link: link as Link, chatId }
     // Mantener actualizado el menú «/» del bot (una vez por arranque del servidor)

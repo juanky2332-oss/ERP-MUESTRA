@@ -32,6 +32,14 @@ export function AvisoCobros() {
         if (aviso?.firma) marcarAvisoCobrosVistoAction(aviso.firma)
     }
 
+    // Esc también lo cierra (sin tener que buscar la X)
+    useEffect(() => {
+        if (!visible) return
+        const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !reclamar) cerrar() }
+        window.addEventListener('keydown', tecla)
+        return () => window.removeEventListener('keydown', tecla)
+    })
+
     if (!aviso) return null
 
     return (

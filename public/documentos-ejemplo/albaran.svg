@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754" viewBox="0 0 1240 1754" font-family="Arial, Helvetica, sans-serif" fill="#111">
+  <rect width="1240" height="1754" fill="#fdfcf7"/>
+  <text x="80" y="120" font-size="36" font-weight="bold" fill="#9a3412">HIERROS DEL EJEMPLO, S.A.</text>
+  <text x="80" y="156" font-size="20" fill="#555">Almacén de perfiles y chapa · CIF A00000000 · Ctra. Ficticia km 3 · Molina (Murcia)</text>
+  <rect x="820" y="70" width="340" height="120" fill="none" stroke="#9a3412" stroke-width="3"/>
+  <text x="990" y="118" font-size="34" font-weight="bold" text-anchor="middle" fill="#9a3412">ALBARÁN</text>
+  <text x="990" y="160" font-size="22" text-anchor="middle">Nº AL-55021 · 21/10/2026</text>
+  <text x="80" y="250" font-size="22">Entregado a: <tspan font-weight="bold">TALLERES DEMO, S.L.</tspan> · Obra / pedido: PED-904</text>
+  <rect x="80" y="300" width="1080" height="50" fill="#9a3412"/>
+  <g font-size="20" fill="#fff" font-weight="bold"><text x="100" y="333">Material</text><text x="900" y="333" text-anchor="end">Cantidad</text><text x="1140" y="333" text-anchor="end">Peso</text></g>
+  <g font-size="21">
+    <text x="100" y="400">Tubo cuadrado 40×40×2 S275 (barra 6 m)</text><text x="900" y="400" text-anchor="end">12 ud</text><text x="1140" y="400" text-anchor="end">101 kg</text>
+    <text x="100" y="450">Chapa S275 2000×1000×3 mm</text><text x="900" y="450" text-anchor="end">4 ud</text><text x="1140" y="450" text-anchor="end">188 kg</text>
+    <text x="100" y="500">Pletina 50×8 S275 (barra 6 m)</text><text x="900" y="500" text-anchor="end">6 ud</text><text x="1140" y="500" text-anchor="end">113 kg</text>
+  </g>
+  <text x="80" y="620" font-size="22">Total entregado: 402 kg · Sin valorar (se factura a fin de mes)</text>
+  <text x="80" y="760" font-size="20" fill="#555">Recibí conforme:</text>
+  <path d="M100 840 C 160 780, 220 880, 280 820 S 380 800, 420 840" stroke="#1d4ed8" stroke-width="4" fill="none"/>
+  <text x="80" y="1660" font-size="16" fill="#999">Documento de ejemplo con datos inventados para demostración. Empresa ficticia.</text>
+</svg>

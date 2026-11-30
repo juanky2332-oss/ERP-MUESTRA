@@ -235,7 +235,7 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
                         <div className="grid grid-cols-2 gap-4 max-w-sm">
                             <div className="bg-gray-50 p-3 rounded border">
                                 <p className="text-[10px] text-gray-500 font-bold uppercase">Nº Documento</p>
-                                <p className="text-sm font-bold text-[#1E88E5]">{initialData?.numero || 'PENDIENTE'}</p>
+                                <p className="text-sm font-bold text-primary">{initialData?.numero || 'PENDIENTE'}</p>
                             </div>
                             <FormField
                                 control={form.control}
@@ -245,7 +245,7 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
                                         <p className="text-[10px] text-gray-500 font-bold uppercase">Fecha</p>
                                         <Popover>
                                             <PopoverTrigger asChild>
-                                                <button type="button" className="text-sm font-bold text-left w-full hover:text-[#1E88E5]">
+                                                <button type="button" className="text-sm font-bold text-left w-full hover:text-primary">
                                                     {field.value ? format(field.value, 'dd/MM/yyyy') : 'Seleccionar'}
                                                 </button>
                                             </PopoverTrigger>
@@ -476,7 +476,7 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
                             <span className="font-medium text-gray-900">{ivaAmount.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span>
                         </div>
 
-                        <div className="flex justify-between items-center text-lg font-bold pt-4 border-t border-gray-200 text-[#1E88E5]">
+                        <div className="flex justify-between items-center text-lg font-bold pt-4 border-t border-gray-200 text-primary">
                             <span>TOTAL</span>
                             <span>{total.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span>
                         </div>
@@ -531,7 +531,7 @@ export function DocumentForm({ type, initialData, onSubmit, onGeneratePdf }: Doc
                             </Button>
                         </>
                     )}
-                    <Button type="submit" disabled={form.formState.isSubmitting} className="bg-[#1E88E5] hover:bg-[#1565C0]">
+                    <Button type="submit" disabled={form.formState.isSubmitting} className="bg-primary hover:bg-primary/90">
                         <Save className="h-4 w-4 mr-2" />
                         {type === 'presupuesto' ? 'Guardar Presupuesto' : type === 'albaran' ? 'Guardar Albarán' : 'Guardar Factura'}
                     </Button>

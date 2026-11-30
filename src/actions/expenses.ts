@@ -8,6 +8,12 @@ import { crearGasto, vincularProveedor } from '@/lib/gastos/servidor'
 export async function createExpense(data: any) {
     try {
         const ctx = await getContexto()
+        // Antes de guardar: ¿ya estaba registrado? (salvo que el usuario diga «guardar igualmente»)
+        if (!data.forzar) {
+            const { buscarGastoDuplicado, textoDuplicado } = await import('@/lib/gastos/duplicados')
+            const dup = await buscarGastoDuplicado(ctx, { proveedor: data.proveedor, proveedor_cif: data.proveedor_cif, numero_factura: data.numero || null, fecha: data.fecha, total: Number(String(data.total ?? data.importe ?? '').replace(',', '.')) || null })
+            if (dup) return { success: false, duplicado: true, error: { message: textoDuplicado(dup) } }
+        }
         const inserted = await crearGasto(ctx, {
             ...data,
             total: data.total ?? data.importe,

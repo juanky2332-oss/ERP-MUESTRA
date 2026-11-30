@@ -7,6 +7,9 @@ import { tienePermiso } from '@/lib/permisos'
 const PRECIOS: Record<string, { entrada: number; salida: number }> = {
     'gpt-4o': { entrada: 2.5, salida: 10 },
     'gpt-4o-mini': { entrada: 0.15, salida: 0.6 },
+    // Aproximados (control interno: revisar con la factura de OpenAI)
+    'gpt-5.4': { entrada: 2.5, salida: 15 },
+    'gpt-5.4-mini': { entrada: 0.4, salida: 3.2 },
     'whisper-1': { entrada: 0, salida: 0 },
 }
 

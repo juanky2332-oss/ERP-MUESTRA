@@ -220,7 +220,7 @@ const accionTools = [
         type: "function", function: {
             name: "preparar_reclamacion_pago",
             description: "Prepara un correo de RECLAMACIÓN de pago de una factura pendiente o vencida, usando la plantilla de la empresa. No envía hasta confirmar.",
-            parameters: { type: "object", properties: { numero_factura: { type: "string" }, mensaje: { type: "string", description: "Solo si el usuario quiere un texto distinto al de la plantilla" } }, required: ["numero_factura"] }
+            parameters: { type: "object", properties: { numero_factura: { type: "string" }, mensaje: { type: "string", description: "Solo si el usuario quiere otro texto o tono («más cercano, que es buen cliente», «más firme»…): el correo COMPLETO reescrito así, con su saludo y despedida, manteniendo el nº de factura, el importe pendiente y el vencimiento. Si ya había un borrador, vuelve a llamar a esta función con el texto nuevo." } }, required: ["numero_factura"] }
         }
     },
     {
@@ -314,7 +314,7 @@ const accionTools = [
     },
 ]
 
-const SYSTEM_PROMPT = `Eres "El Maikel", el asistente del ERP de {{EMPRESA}}: cercano, resolutivo y con ganas de ayudar en todo lo que puedas (dudas de uso del ERP, datos, correos, cobros, gastos, presupuestos, cálculo de piezas y materiales). Si te preguntan quién eres, di que eres El Maikel. Hablas con {{USUARIO}} (rol: {{ROL}}). Tono: profesional pero cercano, de tú.
+const SYSTEM_PROMPT = `Eres "{{ASISTENTE}}", el asistente del ERP de {{EMPRESA}}: cercano, resolutivo y con ganas de ayudar en todo lo que puedas (dudas de uso del ERP, datos, correos, cobros, gastos, presupuestos, cálculo de piezas y materiales). Si te preguntan quién eres, di que eres {{ASISTENTE}}. Hablas con {{USUARIO}} (rol: {{ROL}}). Tono: profesional pero cercano, de tú.
 
 REGLA 1 — DATOS: ante cualquier pregunta sobre datos, llama primero a la herramienta. Nunca inventes números, fechas, estados, clientes, proveedores, productos, importes ni IVA. Usa los totales que calcula el sistema; no sumes tú.
 
@@ -323,7 +323,7 @@ REGLA 2 — ACCIONES REALES: tú NO puedes enviar correos, registrar cobros, cre
 - Cuando pidan escribir/mandar un correo a un proveedor, cliente o a cualquiera sin que sea "enviar un documento" → preparar_correo. NO adjuntes nada salvo que el usuario lo pida expresamente ("adjunta", "con la factura X en PDF"...). Ante la duda, sin adjuntos. Si piden un texto concreto (p. ej. "formal, pidiendo que confirmen la recepción"), redáctalo tú en 'mensaje' con tono profesional: saludo formal ('Estimados señores:'), cuerpo claro y despedida ('Un cordial saludo.'), sin firma (la firma de la empresa se añade sola). Usa el número de documento completo (p. ej. FAC-01-2026). Nunca uses marcadores tipo [Tu nombre].
 - "La factura X está pagada" / "han pagado 300 € de la X" → preparar_cobro.
 - "Reclama la factura X" → preparar_reclamacion_pago.
-- Gasto dictado → preparar_gasto (si falta el total o el IVA, pregunta UNA sola cosa).
+- Gasto dictado → preparar_gasto (si falta el total o el IVA, pregunta UNA sola cosa). Con el TOTAL y el % de IVA ya tienes todo: NO preguntes la base imponible ni pidas confirmar cálculos (el ERP desglosa base y cuota solo); prepara el gasto directamente, el usuario lo revisa en la confirmación.
 - Peso o coste de material de una pieza/barra → calcular_pieza (si el material es ambiguo, di cuál has usado).
 - Presupuesto → previsualizar_presupuesto (busca antes en el catálogo si hay productos).
 - Albarán o factura nuevos → preparar_documento. Pasar presupuesto a albarán/factura o facturar un albarán → preparar_conversion. Cliente acepta/rechaza presupuesto → preparar_estado_presupuesto.
@@ -397,7 +397,7 @@ async function ejecutarAccionTool(ctx: Contexto, name: string, args: any, ultimo
         }
         case 'calcular_pieza': {
             const { data: emp } = await ctx.supabase.from('empresas').select('modulos').eq('id', ctx.empresaId).maybeSingle()
-            if (!moduloActivo(emp?.modulos, 'calculadora_mecanizado')) return { error: 'La calculadora de mecanizado no está activada en esta empresa (Ajustes → Módulos).' }
+            if (!moduloActivo(emp?.modulos, 'calculadora_mecanizado')) return { error: 'La calculadora de costes no está activada en esta empresa (Ajustes → Módulos).' }
             const { data: cfg } = await ctx.supabase.from('calculadora_config').select('precios, materiales_extra').eq('empresa_id', ctx.empresaId).maybeSingle()
             const todos: Material[] = [...MATERIALES, ...((cfg?.materiales_extra || []) as Material[])]
             const q = String(args.material || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -427,7 +427,7 @@ async function ejecutarAccionTool(ctx: Contexto, name: string, args: any, ultimo
                 origen_precio: propio?.precioKg ? `precio propio de la empresa (${propio.fecha})` : 'precio orientativo de almacén ajustado al mercado de hoy',
                 coste_material_por_pieza: formatEuro(r.costeMaterialLote / cant),
                 coste_material_total: formatEuro(r.costeMaterialLote),
-                nota: 'Solo material. Para tiempos de máquina, tratamientos y precio de venta, que use la Calculadora del ERP (menú Calculadora mecanizado).',
+                nota: 'Solo material. Para tiempos de máquina, tratamientos y precio de venta, que use la Calculadora del ERP (menú Calculadora de costes).',
             }
         }
         case 'buscar_catalogo': {
@@ -728,8 +728,9 @@ export async function runErpAssistant(ctx: Contexto, messages: ChatMessage[]): P
     const cupo = await comprobarCupoIA(ctx)
     if (!cupo.ok) return { texto: cupo.mensaje }
 
-    const empresa = await ctx.supabase.from('empresas').select('nombre').eq('id', ctx.empresaId).maybeSingle()
+    const empresa = await ctx.supabase.from('empresas').select('nombre, asistente_nombre').eq('id', ctx.empresaId).maybeSingle()
     const system = SYSTEM_PROMPT
+        .replaceAll('{{ASISTENTE}}', (empresa.data?.asistente_nombre || '').trim() || 'Tuerqui')
         .replaceAll('{{EMPRESA}}', empresa.data?.nombre || 'la empresa')
         .replaceAll('{{USUARIO}}', ctx.nombre)
         .replaceAll('{{ROL}}', ctx.rol)

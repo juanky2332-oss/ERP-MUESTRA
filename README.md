@@ -21,6 +21,13 @@ ningún dato real de negocio.
 - **Facturas**: Generación automatizada, control de vencimientos e impuestos.
 - **Gastos**: Registro y categorización de gastos operativos, con OCR de facturas en PDF.
 
+### 🧩 Módulos extra (se contratan aparte, según la empresa)
+- **Calculadora de costes**: material por forma y medidas, creces, piezas por barra, tiempos, tratamientos, chatarra y margen → presupuesto.
+- **Presupuesto desde plano** (IndunexIA Presupuestos): plano, croquis o foto → despiece con tus precios. Una lectura con IA por plano, nunca dos por el mismo archivo, y tope mensual.
+- **Documentos** (IndunexIA Documentos): facturas, tickets y albaranes de proveedor de golpe → leídos, comprobados, sin repetidos, a Gastos y archivados por carpetas; listado y ZIP para la gestoría.
+
+Los tres funcionan también por Telegram (`/plano`, `/documentos` o la foto con «plano» / «proveedor» en el pie).
+
 ### 📊 Dashboard Financiero
 - Visión global de la salud financiera en tiempo real.
 - Gráficos de evolución de ingresos vs gastos.

@@ -123,6 +123,7 @@ export default function DocumentosFirmadosPage() {
                                         {d.firmado === false && <span className="text-[10px] font-bold rounded-full bg-rose-500/10 text-rose-600 px-2 py-0.5">sin firma detectada</span>}
                                         {d.con_incidencias && <span className="text-[10px] font-bold rounded-full bg-orange-500/10 text-orange-600 px-2 py-0.5 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> incidencias</span>}
                                         {d.origen === 'telegram' && <span className="text-[10px] font-bold rounded-full bg-sky-500/10 text-sky-600 px-2 py-0.5">Telegram</span>}
+                                        {d.origen === 'pantalla' && <span className="text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-600 px-2 py-0.5">Firmado en pantalla</span>}
                                     </div>
                                     <p className="text-sm text-muted-foreground truncate">{d.cliente_razon_social || 'Cliente sin identificar'} · {fechaES(d.fecha_documento || d.created_at)}{d.firmante_nombre ? ` · firmó ${d.firmante_nombre}` : ''}{d.horas ? ` · ${d.horas} h` : ''}</p>
                                     {d.con_incidencias && <p className="text-xs text-orange-700 dark:text-orange-400 mt-0.5 line-clamp-2">«{d.incidencias}»</p>}

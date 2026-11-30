@@ -346,15 +346,23 @@ export function useExpenses(filters: ExpenseFilters = {}) {
     })
 
     const createExpense = useMutation({
-        mutationFn: async (data: ExpenseInput) => {
+        // Por el servidor: numeración G-xx, proveedor enlazado, auditoría y aviso de repetidos
+        mutationFn: async (data: ExpenseInput & { forzar?: boolean }) => {
+            const { createExpense: crear } = await import('@/actions/expenses')
             const payload = {
                 ...data,
                 base_imponible: numerico(data.base_imponible),
                 iva_importe: numerico(data.iva_importe),
                 total: numerico(data.total),
             }
-            const { error } = await supabase.from('gastos').insert(payload)
-            if (error) throw error
+            let r: any = await crear(payload)
+            if (!r.success && r.duplicado) {
+                if (!window.confirm(`${r.error.message}
+
+¿Guardarlo igualmente?`)) throw new Error('No se ha guardado: estaba repetido')
+                r = await crear({ ...payload, forzar: true })
+            }
+            if (!r.success) throw new Error(r.error?.message || 'No se pudo guardar el gasto')
         },
         onSuccess: () => {
             invalidar()

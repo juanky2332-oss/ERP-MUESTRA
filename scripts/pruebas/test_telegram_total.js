@@ -71,8 +71,8 @@ async function albaranFirmadoPdf(numero, cliente) {
     try {
         const { data: link } = await admin.from('telegram_links').insert({ chat_id: String(CHAT), linked: true, user_id: perfil.user_id, empresa_id: perfil.empresa_id, conversation: [] }).select().single()
         const base = { empresa_id: perfil.empresa_id, cliente_id: cli.id, cliente_razon_social: cli.razon_social, cliente_cif: cli.cif, lineas: [{ descripcion: 'Eje Ø40×120 C45', cantidad: 10, precio_unitario: 18.5 }], subtotal: 185, base_imponible: 185, iva_porcentaje: 21, iva_importe: 38.85, total: 223.85, statuses: ['pendiente'], estado_vida: 'Pendiente' }
-        const { data: alb } = await admin.from('albaranes').insert({ ...base, numero: 'ALB-97-2026', fecha: '2026-09-22' }).select().single(); L.albaranes.push(alb.id)
-        const { data: pre } = await admin.from('presupuestos').insert({ ...base, numero: 'PRE-97-2026', fecha: '2026-09-20', aceptado: false, rechazado: false }).select().single(); L.presupuestos.push(pre.id)
+        const { data: alb } = await admin.from('albaranes').insert({ ...base, numero: 'ALB-87-2026', fecha: '2026-09-22' }).select().single(); L.albaranes.push(alb.id)
+        const { data: pre } = await admin.from('presupuestos').insert({ ...base, numero: 'PRE-87-2026', fecha: '2026-09-20', aceptado: false, rechazado: false }).select().single(); L.presupuestos.push(pre.id)
 
         // Panel
         let out = await texto('/inicio')
@@ -91,13 +91,13 @@ async function albaranFirmadoPdf(numero, cliente) {
 
         // Albaranes: detalle y facturar
         out = await texto('/albaranes')
-        check('/albaranes lista el albarán sin facturar', /ALB-97-2026/.test(textos(out)) && !!cb(out, `alb:${alb.id}`))
+        check('/albaranes lista el albarán sin facturar', /ALB-87-2026/.test(textos(out)) && !!cb(out, `alb:${alb.id}`))
         out = await boton(`alb:${alb.id}`)
         check('Detalle de albarán con Facturar y Subir firmado', !!cb(out, `cnv:af:${alb.id}`) && !!cb(out, `fir:${alb.id}`), textos(out))
         out = await boton(`pdf:a:${alb.id}`)
         check('PDF del albarán enviado', pdfs(out).length === 1)
         out = await boton(`cnv:af:${alb.id}`)
-        check('Facturar pide confirmación', !!cb(out, 'ok:') && /Convertir albarán ALB-97-2026/.test(textos(out)), textos(out))
+        check('Facturar pide confirmación', !!cb(out, 'ok:') && /Convertir albarán ALB-87-2026/.test(textos(out)), textos(out))
         out = await boton(cb(out, 'ok:'))
         const { data: fac } = await admin.from('facturas').select('*').filter('albaran_ids', 'cs', JSON.stringify([alb.id])).maybeSingle()
         if (fac) L.facturas.push(fac.id)
@@ -105,14 +105,14 @@ async function albaranFirmadoPdf(numero, cliente) {
         check('Tras crear, botón con su PDF', !!cb(out, `pdf:f:${fac?.id}`), textos(out))
 
         // Firmado: PDF del albarán firmado con pie «albarán firmado»
-        archivos['FIRM1'] = { path: 'documents/firmado1.pdf', buffer: await albaranFirmadoPdf('ALB-97-2026', cli.razon_social) }
+        archivos['FIRM1'] = { path: 'documents/firmado1.pdf', buffer: await albaranFirmadoPdf('ALB-87-2026', cli.razon_social) }
         out = await doc('FIRM1', 'application/pdf', 'albarán firmado', 'firmado1.pdf')
         const t = textos(out)
-        check('Firmado leído por la IA con propuesta de unión', /firmado/i.test(t) && /ALB-97-2026/.test(t) && !!cb(out, 'frm:'), t)
-        check('Propone unir al albarán correcto (preseleccionado)', botones(out).some(b => /^✅ Alb\. ALB-97-2026/.test(b.text)), botones(out).map(b => b.text).join(' | '))
+        check('Firmado leído por la IA con propuesta de unión', /firmado/i.test(t) && /ALB-87-2026/.test(t) && !!cb(out, 'frm:'), t)
+        check('Propone unir al albarán correcto (preseleccionado)', botones(out).some(b => /^✅ Alb\. ALB-87-2026/.test(b.text)), botones(out).map(b => b.text).join(' | '))
         check('Detecta firmante e incidencia', /Juan P[eé]rez/i.test(t) && /caja|falta/i.test(t), t)
         out = await boton(cb(out, 'ok:'))
-        check('Guardado y unido', /unido a albarán ALB-97-2026/.test(textos(out)) && new RegExp(fac?.numero).test(textos(out)), textos(out))
+        check('Guardado y unido', /unido a albarán ALB-87-2026/.test(textos(out)) && new RegExp(fac?.numero).test(textos(out)), textos(out))
         const { data: firm } = await admin.from('albaranes_firmados').select('*').eq('albaran_id', alb.id).maybeSingle()
         if (firm) L.firmados.push(firm)
         check('Registro con albarán, factura, firmante e incidencias', firm?.factura_id === fac?.id && /juan/i.test(firm?.firmante_nombre || '') && firm?.con_incidencias && firm?.origen === 'telegram', JSON.stringify({ f: firm?.factura_id, n: firm?.firmante_nombre, i: firm?.incidencias }))
@@ -132,8 +132,8 @@ async function albaranFirmadoPdf(numero, cliente) {
         await texto('/firmado')
         out = await doc('FIRM2', 'application/pdf', '', 'parte.pdf')
         check('/firmado + archivo sin pie → flujo de firmado', !!cb(out, 'frm:') && /No unir ahora/.test(botones(out).map(b => b.text).join('|')), textos(out))
-        out = await texto('ALB-97-2026')
-        check('Escribir el número elige el destino', botones(out).some(b => /^✅ Alb\. ALB-97-2026/.test(b.text)), botones(out).map(b => b.text).join(' | '))
+        out = await texto('ALB-87-2026')
+        check('Escribir el número elige el destino', botones(out).some(b => /^✅ Alb\. ALB-87-2026/.test(b.text)), botones(out).map(b => b.text).join(' | '))
         out = await boton(cb(out, 'no:'))
         check('Cancelar no guarda nada', (await admin.from('albaranes_firmados').select('id').eq('albaran_id', alb.id)).data.length === 1)
 

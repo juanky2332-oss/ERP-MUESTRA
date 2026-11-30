@@ -104,6 +104,7 @@ export async function crearGasto(ctx: Contexto, d: DatosGasto) {
         factura_url: d.archivo_url || null,
         archivo_url: d.archivo_url || null,
         cliente_id: d.cliente_id || null,
+        ...((d as any).referencia_pedido ? { referencia_pedido: (d as any).referencia_pedido, referencia: (d as any).referencia_pedido } : {}),
         ocr_data: d.ocr_data || null,
         origen: d.origen || 'app',
         revisado: d.revisado ?? true,

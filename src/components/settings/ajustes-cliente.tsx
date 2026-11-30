@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Building2, Users, Bot, Mail, Palette, ShieldCheck, Loader2, UserPlus, Sun, Moon, Monitor, Puzzle } from 'lucide-react'
+import { Building2, Users, Bot, Mail, Palette, ShieldCheck, Loader2, UserPlus, Sun, Moon, Monitor, Puzzle, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,7 +16,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { ROLES, etiquetaRol, type Rol } from '@/lib/permisos'
 import { guardarEmpresa, cambiarRolUsuario, invitarUsuario, guardarMiPerfil } from '@/actions/ajustes'
 import { MarcaAjustes } from '@/components/settings/marca-ajustes'
-import { MODULOS, moduloActivo } from '@/lib/modulos'
+import { MODULOS, moduloActivo, FUNCIONES_PLAN, PLANES, planDe } from '@/lib/modulos'
 
 const VARIABLES = ['{numero_factura}', '{nombre_cliente}', '{importe_pendiente}', '{importe_total}', '{fecha_vencimiento}', '{fecha_factura}', '{dias_retraso}', '{nombre_empresa}']
 
@@ -155,25 +155,59 @@ export function AjustesCliente({ datos, telegram }: { datos: any; telegram: Reac
             <TabsContent value="ia" className="pt-4">
                 <Seccion icono={Bot} titulo="Asistente IA" desc="La IA ayuda (lee tickets, transcribe audios, redacta correos, propone gastos y presupuestos), pero nunca ejecuta nada económico sin tu confirmación.">
                     <div className="flex items-center gap-2"><Switch disabled={!editable} checked={emp.ia_activa !== false} onCheckedChange={v => set('ia_activa', v)} /><span className="text-sm font-semibold">IA activada para la empresa</span></div>
+                    <div className="max-w-xs"><Label className="text-xs">Nombre del asistente</Label><Input disabled={!editable} value={emp.asistente_nombre ?? ''} placeholder="Tuerqui" maxLength={30} onChange={e => set('asistente_nombre', e.target.value)} className="mt-1" /></div>
                     <div className="max-w-xs"><Label className="text-xs">Límite mensual de peticiones (0 = sin límite)</Label><Input disabled={!editable} type="number" min={0} value={emp.ia_limite_mensual ?? 1000} onChange={e => set('ia_limite_mensual', e.target.value)} className="mt-1" /></div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-xl border bg-muted/30 p-4">
                         <div><p className="text-[10px] uppercase font-bold text-muted-foreground">Peticiones este mes</p><p className="text-xl font-black">{datos.usoIA.peticiones}</p></div>
                         <div><p className="text-[10px] uppercase font-bold text-muted-foreground">Coste aproximado</p><p className="text-xl font-black">{formatCurrency(datos.usoIA.coste)}</p></div>
                         <div className="col-span-2 sm:col-span-1 text-xs text-muted-foreground">{datos.usoIA.porAccion.map(([k, v]: any) => <p key={k}>{k}: {v}</p>)}</div>
                     </div>
-                    {editable && <Button onClick={() => guardar(['ia_activa', 'ia_limite_mensual'])} disabled={guardando}>Guardar</Button>}
+                    {editable && <Button onClick={() => guardar(['ia_activa', 'ia_limite_mensual', 'asistente_nombre'])} disabled={guardando}>Guardar</Button>}
                 </Seccion>
             </TabsContent>
 
             <TabsContent value="modulos" className="pt-4">
-                <Seccion icono={Puzzle} titulo="Módulos opcionales">
-                    <p className="text-sm text-muted-foreground">El ERP es el mismo para todas las empresas. Aquí activas las funciones extra que encajan con tu actividad; si no las usas, desaparecen del menú y del asistente.</p>
+                <Seccion icono={Puzzle} titulo="Plan y módulos">
+                    <p className="text-sm text-muted-foreground">Tu plan trae las funciones de abajo; puedes apagar las que no uses y desaparecen del menú y del asistente. Los <b>módulos extra</b> se contratan aparte, según tu actividad.</p>
+                    {(() => {
+                        const contratado = emp.modulos?.plan_contratado || null
+                        const actual = planDe(emp.modulos)
+                        return (
+                            <div className="rounded-xl border bg-muted/30 p-4 space-y-2" data-testid="planes">
+                                <p className="text-sm"><b>Plan {contratado ? 'contratado' : 'actual'}:</b> {PLANES.find(p => p.id === (contratado || actual))?.nombre || 'Personalizado'}</p>
+                                {datos.planEditable && editable ? (
+                                    <div className="flex flex-wrap gap-2">
+                                        {PLANES.map(p => (
+                                            <Button key={p.id} size="sm" variant={(contratado || actual) === p.id ? 'default' : 'outline'}
+                                                onClick={() => set('modulos', { ...(emp.modulos || {}), ...p.modulos, plan_contratado: p.id })}>Plan {p.nombre}</Button>
+                                        ))}
+                                        <span className="text-xs text-muted-foreground self-center">Elige un plan y pulsa «Guardar módulos».</span>
+                                    </div>
+                                ) : <p className="text-xs text-muted-foreground">Para cambiar de plan, escríbenos. Dentro de tu plan puedes apagar y encender lo que quieras.</p>}
+                            </div>
+                        )
+                    })()}
                     <div className="space-y-3">
+                        {FUNCIONES_PLAN.map(f => {
+                            const activo = moduloActivo(emp.modulos, f.id)
+                            const contratado = emp.modulos?.plan_contratado
+                            const fuera = !datos.planEditable && contratado && PLANES.find(p => p.id === contratado)?.modulos[f.id] === false
+                            return (
+                                <div key={f.id} className="rounded-xl border p-4 flex items-start gap-4">
+                                    <Switch disabled={!editable || !!fuera} checked={activo} onCheckedChange={v => set('modulos', { ...(emp.modulos || {}), [f.id]: v })} aria-label={f.nombre} />
+                                    <div>
+                                        <p className="font-extrabold">{f.nombre}{fuera && <span className="ml-2 text-[10px] font-bold uppercase rounded-full bg-muted px-2 py-0.5 text-muted-foreground">no incluido en tu plan</span>}</p>
+                                        <p className="text-sm text-muted-foreground mt-1">{f.descripcion}</p>
+                                    </div>
+                                </div>
+                            )
+                        })}
+                        <p className="pt-3 text-xs font-bold uppercase tracking-wide text-primary" data-testid="modulos-extra">Módulos extra · se contratan aparte</p>
                         {MODULOS.map(m => {
                             const activo = moduloActivo(emp.modulos, m.id)
                             return (
-                                <div key={m.id} className="rounded-xl border p-4 flex items-start gap-4">
-                                    <Switch disabled={!editable} checked={activo} onCheckedChange={v => set('modulos', { ...(emp.modulos || {}), [m.id]: v })} />
+                                <div key={m.id} className="rounded-xl border border-primary/30 bg-primary/5 p-4 flex items-start gap-4">
+                                    <Switch disabled={!editable} checked={activo} onCheckedChange={v => set('modulos', { ...(emp.modulos || {}), [m.id]: v })} aria-label={m.nombre} />
                                     <div>
                                         <p className="font-extrabold">{m.nombre} <span className="ml-1 text-[10px] font-bold uppercase rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{m.paraQuien}</span></p>
                                         <p className="text-sm text-muted-foreground mt-1">{m.descripcion}</p>
@@ -203,6 +237,13 @@ export function AjustesCliente({ datos, telegram }: { datos: any; telegram: Reac
                     </div>
                     <p className="text-xs text-muted-foreground">Tu rol: <b>{etiquetaRol(datos.yo.rol)}</b></p>
                 </Seccion>
+                {editable && (
+                    <div className="mt-4">
+                        <Seccion icono={Download} titulo="Exportar todos los datos" desc="Clientes, proveedores, catálogo, presupuestos, albaranes, facturas, cobros, gastos, firmados, agenda, usuarios y auditoría en un ZIP (Excel/CSV + copia completa). Son tus datos: te los llevas cuando quieras.">
+                            <Button variant="outline" asChild><a href="/api/exportar" download><Download className="h-4 w-4 mr-1" /> Descargar mis datos (ZIP)</a></Button>
+                        </Seccion>
+                    </div>
+                )}
             </TabsContent>
 
             {editable && (

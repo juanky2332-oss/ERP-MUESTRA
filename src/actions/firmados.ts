@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getContexto, requirePermiso, mensajeError } from '@/lib/auth'
+import { exigirFuncion } from '@/lib/modulos-servidor'
 import { descargarArchivo, parsearRutaArchivo } from '@/lib/archivos-servidor'
 import {
     leerDocumentoFirmado, sugerirVinculos, registrarFirmado, vincularFirmado, editarFirmado,
@@ -14,6 +15,7 @@ const refrescar = () => { revalidatePath('/albaranes-firmados'); revalidatePath(
 export async function analizarFirmado(archivoUrl: string) {
     try {
         const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
         const ruta = parsearRutaArchivo(archivoUrl)
         if (!ruta || ruta.bucket !== 'albaranes-firmados') throw new Error('Archivo no válido')
         const { buffer, contentType } = await descargarArchivo(ctx, archivoUrl)
@@ -53,6 +55,7 @@ export async function guardarFirmado(p: {
 }) {
     try {
         const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
         const ruta = parsearRutaArchivo(p.archivo_url)
         if (!ruta || ruta.bucket !== 'albaranes-firmados' || ruta.path.split('/')[0] !== ctx.empresaId) throw new Error('Archivo no válido')
         const doc = await registrarFirmado(ctx, { ...p, origen: 'web' })
@@ -66,6 +69,7 @@ export async function guardarFirmado(p: {
 export async function unirFirmado(id: string, destino: { albaran_id?: string | null; factura_id?: string | null }) {
     try {
         const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
         await vincularFirmado(ctx, id, destino)
         refrescar()
         return { success: true as const }
@@ -77,6 +81,7 @@ export async function unirFirmado(id: string, destino: { albaran_id?: string | n
 export async function corregirFirmado(id: string, cambios: Partial<DatosFirmado>) {
     try {
         const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
         await editarFirmado(ctx, id, cambios)
         refrescar()
         return { success: true as const }
@@ -88,6 +93,7 @@ export async function corregirFirmado(id: string, cambios: Partial<DatosFirmado>
 export async function borrarFirmado(id: string) {
     try {
         const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
         await eliminarFirmado(ctx, id)
         refrescar()
         return { success: true as const }
@@ -132,5 +138,19 @@ export async function sugerenciasDe(id: string) {
         return { success: true as const, candidatos }
     } catch (e) {
         return { success: false as const, error: mensajeError(e), candidatos: [] }
+    }
+}
+
+/** El cliente firma en la pantalla del móvil o la tableta: PDF del albarán + hoja de conformidad. */
+export async function firmarEnPantalla(p: { albaranId: string; firmaPngBase64: string; firmante: string; dni?: string; incidencias?: string; tipo?: 'albaran' | 'parte_trabajo' | 'recepcion_material' | 'otro' }) {
+    try {
+        const ctx = await requirePermiso('documentos')
+        await exigirFuncion(ctx, 'firmados')
+        const { firmarAlbaranEnPantalla } = await import('@/lib/firmados/firma-pantalla')
+        const doc = await firmarAlbaranEnPantalla(ctx, { ...p })
+        refrescar()
+        return { success: true as const, id: doc.id as string, archivo_url: doc.archivo_url as string }
+    } catch (e) {
+        return { success: false as const, error: mensajeError(e) }
     }
 }

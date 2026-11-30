@@ -30,6 +30,9 @@ const clic = (page, texto) => page.evaluate(t => { const b = [...document.queryS
 
         // Calculadora
         await page.goto(APP + '/calculadora', { waitUntil: 'networkidle2' }); await esperar(2000)
+        // Desde el 08/11/2026 la calculadora abre en «Coste de un trabajo»: pasar a la pestaña de piezas
+        await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find(t => /Pieza mecanizada/.test(t.innerText))?.setAttribute('data-t', 'pieza'))
+        await page.click('[data-t="pieza"]'); await esperar(1200)
         const txt = await page.evaluate(() => document.body.innerText)
         check('Cotizaciones de mercado en €/kg', /Aluminio · hoy[\s\S]*€\/kg/i.test(txt) && /Cobre · hoy[\s\S]*€\/kg/i.test(txt))
         check('Peso de eje Ø40×120 en C45 = 1,184 kg', /1,184 kg/.test(txt))

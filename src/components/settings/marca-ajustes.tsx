@@ -181,7 +181,7 @@ export function MarcaAjustes({ empresa: inicial, editable }: { empresa: any; edi
                     <div><Label className="text-xs">Web (aparece en los documentos)</Label><Input disabled={!editable} value={emp.web || ''} onChange={e => set('web', e.target.value)} placeholder="www.miempresa.com" className="mt-1" /></div>
                     <div>
                         <Label className="text-xs">Color de la app</Label>
-                        <div className="flex gap-2 mt-1"><input type="color" disabled={!editable} value={emp.color_principal || '#4338ca'} onChange={e => set('color_principal', e.target.value)} className="h-9 w-12 rounded border" /><Input disabled={!editable} value={emp.color_principal || ''} onChange={e => set('color_principal', e.target.value)} placeholder="#4338ca" /></div>
+                        <div className="flex gap-2 mt-1"><input type="color" disabled={!editable} value={emp.color_principal || '#9a1ae6'} onChange={e => set('color_principal', e.target.value)} className="h-9 w-12 rounded border" /><Input disabled={!editable} value={emp.color_principal || ''} onChange={e => set('color_principal', e.target.value)} placeholder="#9a1ae6 (morado de la marca)" /></div>
                     </div>
                     <div>
                         <Label className="text-xs">Color de los documentos (títulos, franja y cabecera de tabla)</Label>

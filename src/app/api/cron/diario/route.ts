@@ -10,11 +10,13 @@ import { formatCurrency } from '@/lib/utils'
 import { preferencias } from '@/lib/telegram/preferencias'
 import { avisosEmpresa } from '@/lib/fiscal/servidor'
 import { DIAS_RECORDATORIO_TELEGRAM, fechaES } from '@/lib/fiscal/calendario'
+import { empresaTiene } from '@/lib/modulos-servidor'
+import { leerIndice } from '@/lib/documentos-ia/servidor'
 
 export const maxDuration = 300
 
 /**
- * Tarea diaria (Vercel Cron, 06:00 UTC ≈ 8:00 en Madrid):
+ * Tarea diaria (Vercel Cron, 07:00 UTC = 8:00 en Madrid en invierno, 9:00 en verano):
  * resumen diario y alertas por Telegram según las preferencias de cada usuario.
  * Nunca envía nada a clientes: solo avisos internos.
  */
@@ -91,6 +93,23 @@ export async function GET(req: NextRequest) {
                     await enviar(link.chat_id, `📝 <b>Presupuestos que caducan en 3 días</b>\n` + lista.map((p: any) => `• ${esc(p.numero)} · ${esc(p.cliente_razon_social)} · ${formatCurrency(Number(p.total))}`).join('\n'))
                     enviados++
                 }
+            }
+
+            // 30-11-2026 · «Presupuestos mientras duermes»: lo que se leyó de planos desde ayer, listo para revisar con el café
+            if (diarios && n.resumen_diario && tienePermiso(ctx.rol, 'presupuestos') && (await empresaTiene(ctx, 'presupuesto_plano'))) {
+                const { data: planos } = await ctx.supabase.from('planos_presupuestos').select('id, titulo, total, dudas')
+                    .is('presupuesto_id', null).gte('created_at', new Date(Date.now() - 26 * 3600000).toISOString()).order('created_at', { ascending: false }).limit(5)
+                if (planos?.length) {
+                    await enviar(link.chat_id, `📐 <b>Presupuestos desde plano listos para revisar</b>\n` + planos.map((p: any) => `• ${esc(p.titulo)} · <b>${formatCurrency(Number(p.total))}</b>${(p.dudas || []).length ? ` · ❓ ${(p.dudas || []).length} dato(s) por confirmar` : ''}`).join('\n'),
+                        planos.slice(0, 3).map((p: any) => [{ text: `Abrir «${String(p.titulo).slice(0, 30)}»`, url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://erp-muestra.vercel.app'}/planos/${p.id}` }]))
+                    enviados++
+                }
+            }
+
+            // Documentos de proveedor con algo que revisar (módulo extra «Documentos»)
+            if (diarios && n.gastos_revisar && tienePermiso(ctx.rol, 'gastos') && (await empresaTiene(ctx, 'documentos'))) {
+                const pend = (await leerIndice(ctx.empresaId)).filter(d => d.estado === 'revisar').length
+                if (pend) { await enviar(link.chat_id, `🗂 Tienes <b>${pend}</b> documento(s) de proveedor con algo que revisar.`, [[{ text: '🗂 Revisar', url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://erp-muestra.vercel.app'}/documentos` }]]); enviados++ }
             }
         } catch (e: any) {
             errores.push(`${link.id}: ${e?.message || e}`)

@@ -33,9 +33,9 @@ const check = (n, c, x = '') => { c ? ok++ : fail++; console.log(`${c ? '✅' : 
         return d
     }
 
-    const d1 = await turno('Mándale un correo a la empresa a, adjuntando la factura fac 01')
+    const d1 = await turno('Mándale un correo a cliente demo 1, adjuntando la factura fac 01')
     check('La IA prepara el envío (no dice "procederé" sin hacer nada)', d1.accion?.tipo === 'email_documento')
-    check('Destinatario resuelto desde la ficha del cliente', /juancarlosrosbautista@gmail\.com/.test(d1.accion?.resumen || ''))
+    check('Destinatario resuelto desde la ficha del cliente', /cliente1@demo\.example/.test(d1.accion?.resumen || ''))
 
     const d2 = await turno('Mensaje estándar indicando que tiene adjunta la factura, que necesitamos que nos diga que le ha llegado el correo, correo formal')
     check('La IA ajusta el texto y vuelve a pedir confirmación', d2.accion?.tipo === 'email_documento' && !d2.ejecutada)

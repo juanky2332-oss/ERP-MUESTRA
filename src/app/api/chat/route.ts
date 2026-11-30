@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server"
 import { getContexto, mensajeError, ErrorPermiso } from "@/lib/auth"
 import { runErpAssistant, type ChatMessage } from "@/lib/ai/erp-assistant"
+import { empresaTiene } from "@/lib/modulos-servidor"
 
 export const maxDuration = 60
 
 export async function POST(req: Request) {
     try {
         const ctx = await getContexto()
+        if (!(await empresaTiene(ctx, 'asistente'))) return NextResponse.json({ role: 'assistant', content: 'El asistente con IA no está incluido en tu plan. Se activa en Ajustes → Módulos.' }, { status: 403 })
         const { messages, transcript } = await req.json()
 
         const historial: ChatMessage[] = (Array.isArray(messages) ? messages : [])

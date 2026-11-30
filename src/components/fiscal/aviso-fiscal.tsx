@@ -5,7 +5,7 @@ import { fechaES, type AvisoFiscal } from '@/lib/fiscal/calendario'
 import { BotonEntregado } from '@/components/fiscal/controles'
 
 const ESTILO = {
-    info: 'bg-sky-50 border-sky-200 text-sky-950 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-100',
+    info: 'bg-purple-50 border-purple-200 text-purple-950 dark:bg-purple-950/40 dark:border-purple-800 dark:text-purple-100',
     pronto: 'bg-amber-50 border-amber-300 text-amber-950 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-100',
     urgente: 'bg-rose-50 border-rose-300 text-rose-950 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-100',
 }

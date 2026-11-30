@@ -146,10 +146,10 @@ async function parteFirmadoPdf(cliente) {
         check('/calculadora avisa de módulo no activado', /Módulo no activado/.test(await txt(page)))
         await admin.from('empresas').update({ modulos: { calculadora_mecanizado: true } }).eq('id', perfil.empresa_id)
         await page.goto(APP + '/', { waitUntil: 'networkidle2' }); await esperar(1500)
-        check('Activado: «Calculadora mecanizado» en la sección Módulos', await page.evaluate(() => [...document.querySelectorAll('nav a')].some(a => a.innerText.trim() === 'Calculadora mecanizado')) && /Módulos/i.test(await txt(page)))
+        check('Activado: «Calculadora de costes» en la sección Módulos', await page.evaluate(() => [...document.querySelectorAll('nav a')].some(a => a.innerText.trim() === 'Calculadora de costes')) && /Módulos/i.test(await txt(page)))
         await page.goto(APP + '/ajustes', { waitUntil: 'networkidle2' }); await esperar(1000)
         await page.evaluate(() => { [...document.querySelectorAll('[role="tab"]')].find(t => t.innerText.includes('Módulos'))?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) }); await esperar(800)
-        check('Ajustes → Módulos', /Calculadora de mecanizado/.test(await txt(page)) && /Talleres de mecanizado/i.test(await txt(page)))
+        check('Ajustes → Módulos', /Calculadora de costes/.test(await txt(page)) && /mecanizado/i.test(await txt(page)))
         check('Sin errores de JavaScript', errores.length === 0, errores.join(' | '))
     } catch (e) {
         check('Sin excepciones', false, e.message)

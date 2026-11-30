@@ -7,7 +7,8 @@ import { ScanLine, Settings2, Trash2, FileText, CircleHelp } from 'lucide-react'
 import { toast } from 'sonner'
 import { Subir, Leyendo, type SectorCorto } from '@/components/plano-ia/subir'
 import { Boton, Campo, Tarjeta } from '@/components/plano-ia/ui'
-import { getPlanosIA, leerPlanoIA, borrarPlanoIA, guardarAjustesPlano, type AjustesPlano } from '@/actions/plano-ia'
+import { getPlanosIA, leerPlanoIA, borrarPlanoIA, guardarAjustesPlano } from '@/actions/plano-ia'
+import type { AjustesPlano } from '@/lib/plano-ia/ia-tipos'
 import { eur } from '@/lib/plano-ia/calculo'
 import { sectorDe } from '@/lib/plano-ia/sectores'
 
@@ -126,6 +127,9 @@ function Ajustes({ inicial, sectores, cerrar }: { inicial: AjustesPlano; sectore
                     </Campo>
                     <Campo etiqueta="Margen por defecto (%)">
                         <input className="pia-input" inputMode="decimal" value={a.margen ?? ''} onChange={e => setA({ ...a, margen: n(e.target.value) })} />
+                    </Campo>
+                    <Campo etiqueta="Planos al mes (tope)" ayuda="Cada plano nuevo es una lectura con IA. El mismo plano no se vuelve a leer nunca.">
+                        <input className="pia-input" inputMode="numeric" value={a.limiteMes ?? ''} placeholder="40" onChange={e => setA({ ...a, limiteMes: n(e.target.value) })} />
                     </Campo>
                     <Campo etiqueta="Barras y tubos que compras (mm)">
                         <input className="pia-input" inputMode="numeric" value={a.largoBarra || ''} onChange={e => setA({ ...a, largoBarra: n(e.target.value) })} />

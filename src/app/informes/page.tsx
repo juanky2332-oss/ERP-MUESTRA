@@ -128,6 +128,20 @@ function Grafico({ a }: { a: Informe }) {
                 <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Cobrado</span>
                 <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-rose-400" /> Gastos</span>
             </div>
+            {(() => {
+                // «¿Cuál fue tu mejor mes… y cuál el más flojo?» (resultado = facturado − gastos)
+                const conDatos = a.serie.porDia ? [] : pts.filter(p => p.facturado || p.gastos)
+                if (conDatos.length < 2) return null
+                const res = (p: typeof pts[number]) => p.facturado - p.gastos
+                const mejor = conDatos.reduce((x, y) => (res(y) > res(x) ? y : x))
+                const peor = conDatos.reduce((x, y) => (res(y) < res(x) ? y : x))
+                return (
+                    <div className="mb-3 flex flex-wrap gap-2 text-xs" data-testid="mejor-peor-mes">
+                        <span className="rounded-full bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-700 dark:text-emerald-300">🏆 Mejor mes: {mejor.etiqueta} · {formatCurrency(res(mejor))}</span>
+                        <span className="rounded-full bg-rose-500/10 px-3 py-1 font-semibold text-rose-700 dark:text-rose-300">📉 Mes más flojo: {peor.etiqueta} · {formatCurrency(res(peor))}</span>
+                    </div>
+                )
+            })()}
             <div className="flex items-end gap-1 h-52 overflow-x-auto">
                 {pts.map(m => (
                     <div key={m.clave} className={cn('flex flex-col items-center gap-1 flex-1', a.serie.porDia ? 'min-w-[16px]' : 'min-w-[40px]')}>

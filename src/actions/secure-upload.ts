@@ -10,15 +10,18 @@ import { storeDocumentEmbedding } from '@/lib/ai/embeddings'
 import { revalidatePath } from 'next/cache'
 import { getNextSequenceNumber } from '@/lib/sequences'
 import { resolveExpenseSupplier } from '@/lib/expense-supplier'
+import { exigirFuncion } from '@/lib/modulos-servidor'
+import { buscarGastoDuplicado, huellaArchivo, textoDuplicado } from '@/lib/gastos/duplicados'
+import { createAdminClient } from '@/lib/supabase/server'
 
 /** Resultado del alta de un gasto por OCR. */
 type ProcessExpenseResult =
     | { success: true; proveedor: string; revisarProveedor: boolean }
-    | { success: false; error: string }
+    | { success: false; error: string; duplicado?: boolean }
 
 export async function processExpense(formData: FormData): Promise<ProcessExpenseResult> {
     let ctx
-    try { ctx = await getContexto(); assertPermiso(ctx, 'gastos') } catch (e) { return { success: false, error: mensajeError(e) } }
+    try { ctx = await getContexto(); assertPermiso(ctx, 'gastos'); await exigirFuncion(ctx, 'gastos_ia') } catch (e) { return { success: false, error: mensajeError(e) } }
     const supabase = ctx.supabase
     const file = formData.get('file') as File
 
@@ -42,6 +45,17 @@ export async function processExpense(formData: FormData): Promise<ProcessExpense
         }
 
         const ocrData = ocrResult.data || {}
+        const huella = huellaArchivo(buffer)
+
+        // 2b. ¿Ya estaba subido? (mismo archivo, o mismo proveedor y nº / fecha e importe)
+        if (formData.get('forzar') !== '1') {
+            const sup = resolveExpenseSupplier(ocrData)
+            const dup = await buscarGastoDuplicado(ctx, { proveedor: sup.proveedor, proveedor_cif: sup.proveedor_cif, numero_factura: ocrData.numero || null, fecha: ocrData.fecha || null, total: Number(ocrData.total) || null, huella })
+            if (dup) {
+                await createAdminClient().storage.from('gastos').remove([subido.path]).catch(() => { })
+                return { success: false, duplicado: true, error: textoDuplicado(dup) }
+            }
+        }
 
         // 3. AI Embedding
         try {
@@ -94,6 +108,7 @@ export async function processExpense(formData: FormData): Promise<ProcessExpense
             // Traza de la decisión, para poder auditar por qué se eligió ese proveedor.
             ocr_data: {
                 ...ocrData,
+                _huella: huella,
                 _proveedor_resuelto: supplier,
             },
         }

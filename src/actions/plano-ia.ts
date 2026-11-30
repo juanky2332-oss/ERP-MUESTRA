@@ -15,12 +15,13 @@ import { leerMercado, actualizarMercado, precioComponente } from '@/lib/plano-ia
 import { aLineas, claveCatalogo, type Ajustes, type Mercado } from '@/lib/plano-ia/partidas'
 import { totales, recalcularMaterial, ventaLinea, r2, type Linea } from '@/lib/plano-ia/calculo'
 import { sectorDe, SECTORES } from '@/lib/plano-ia/sectores'
+import { ajustesPlanoDe as ajustesDe, catalogoPlanoDe as catalogoDe, conceptoPorDefecto, crearPlanoDesdeArchivos } from '@/lib/plano-ia/servidor'
+import type { AjustesPlano } from '@/lib/plano-ia/ia-tipos'
 
 const TIPOS = /^(image\/(jpeg|png|webp)|application\/pdf)$/
 const MAX_BYTES = 4 * 1024 * 1024
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export type AjustesPlano = Ajustes & { sector?: string }
 
 export interface PlanoIA {
     id: string; titulo: string; sector: string; cliente_id: string | null; cliente_nombre: string | null; lineas: Linea[]; cantidad: number; margen: number; iva: number;
@@ -37,22 +38,6 @@ async function ctxPlanos(escribir = false) {
     return ctx
 }
 
-async function ajustesDe(ctx: any): Promise<AjustesPlano> {
-    const { data } = await ctx.supabase.from('calculadora_config').select('parametros').eq('empresa_id', ctx.empresaId).maybeSingle()
-    return { margen: 30, iva: 21, formato: 'unico', usarMercado: true, largoBarra: 6000, chapaA: 3000, chapaB: 1500, sector: 'calderia', ...(data?.parametros?.plano_ia || {}) }
-}
-
-/** Catálogo del ERP como lista de precios de coste para los componentes que lea la IA. */
-async function catalogoDe(ctx: any) {
-    const { data } = await ctx.supabase.from('catalogo').select('nombre, referencia, precio_coste').eq('activo', true).gt('precio_coste', 0).limit(5000)
-    const m = new Map<string, number>()
-    for (const x of data || []) {
-        m.set(claveCatalogo(x.nombre), Number(x.precio_coste))
-        if (x.referencia) m.set(claveCatalogo(x.nombre, x.referencia), Number(x.precio_coste))
-    }
-    return m
-}
-
 function formatear(p: any, presupuestoNumero: string | null = null, clienteNombre: string | null = null): PlanoIA {
     return {
         id: p.id, titulo: p.titulo, sector: p.sector, cliente_id: p.cliente_id, cliente_nombre: clienteNombre, lineas: p.lineas || [], cantidad: Number(p.cantidad) || 1,
@@ -62,61 +47,17 @@ function formatear(p: any, presupuestoNumero: string | null = null, clienteNombr
     }
 }
 
-const conceptoPorDefecto = (titulo: string, cantidad: number) =>
-    `${cantidad > 1 ? `${cantidad} uds. de ${titulo.charAt(0).toLowerCase()}${titulo.slice(1)}` : titulo} según plano y medidas facilitadas. Incluye material, mano de obra y acabados indicados.`
-
-// ───────────────────────────── Lectura ─────────────────────────────
-
 export async function leerPlanoIA(form: FormData): Promise<{ success: true; id: string } | { success: false; error: string }> {
     try {
         const ctx = await ctxPlanos(true)
-        const cupo = await comprobarCupoIA(ctx)
-        if (!cupo.ok) throw new Error(cupo.mensaje)
         const archivos = form.getAll('archivo').filter((f): f is File => typeof f === 'object' && !!(f as File).size)
-        if (!archivos.length) throw new Error('Sube al menos un plano, foto o PDF.')
-        if (archivos.length > 4) throw new Error('Máximo 4 archivos por presupuesto.')
-        let total = 0
-        for (const a of archivos) {
-            if (!TIPOS.test(a.type)) throw new Error(`«${a.name}»: solo JPG, PNG, WEBP o PDF.`)
-            total += a.size
-        }
-        if (total > MAX_BYTES) throw new Error('Los archivos pasan de 4 MB en total. Reduce la foto o divide el PDF.')
-
-        const ajustes = await ajustesDe(ctx)
-        const s = sectorDe(String(form.get('sector') || ajustes.sector || 'calderia'))
-        const indicaciones = String(form.get('indicaciones') || '').slice(0, 1500)
-        const clienteId = String(form.get('cliente_id') || '')
         const datos = await Promise.all(archivos.map(async a => ({ nombre: a.name, tipo: a.type, datos: Buffer.from(await a.arrayBuffer()) })))
-
-        const { lectura, modelo, tokens, ms } = await leerDocumento(datos, s, indicaciones)
-        registrarUsoIA(ctx, { accion: 'plano_ia', modelo: 'gpt-4o', tokensEntrada: tokens.entrada, tokensSalida: tokens.salida }).catch(() => { })
-        const mercado = ajustes.usarMercado !== false ? await leerMercado().then(m => m.precios).catch(() => null) : null
-        const lineas = aLineas(lectura, s, ajustes, await catalogoDe(ctx), mercado)
-        const cantidad = Math.max(1, Math.round(Number(form.get('cantidad')) || lectura.cantidad_conjuntos || 1))
-        const margen = ajustes.margen ?? s.margen
-        const iva = ajustes.iva ?? 21
-        const t = totales(lineas, cantidad, margen, iva)
-        const titulo = lectura.titulo || 'Presupuesto desde plano'
-
-        const { data: fila, error } = await ctx.supabase.from('planos_presupuestos').insert({
-            empresa_id: ctx.empresaId, titulo, sector: s.id, cliente_id: UUID.test(clienteId) ? clienteId : null, lectura, lineas, cantidad, margen, iva,
-            dudas: lectura.dudas || [], supuestos: lectura.supuestos || [], formato: ajustes.formato === 'desglosado' ? 'desglosado' : 'unico',
-            concepto: conceptoPorDefecto(titulo, cantidad), base: t.base, total: t.total, modelo, ms, creado_por: ctx.userId,
-        }).select('id').single()
-        if (error) throw error
-
-        // Los planos se guardan en el almacén privado de la empresa
-        const subidos: { ruta: string; nombre: string; tipo: string }[] = []
-        for (const [i, a] of datos.entries()) {
-            const ext = a.tipo === 'application/pdf' ? 'pdf' : a.tipo.split('/')[1].replace('jpeg', 'jpg')
-            const ruta = `${ctx.empresaId}/planos/${fila.id}/${i + 1}.${ext}`
-            const up = await ctx.supabase.storage.from('documentos').upload(ruta, a.datos, { contentType: a.tipo, upsert: true })
-            if (!up.error) subidos.push({ ruta, nombre: a.nombre.slice(0, 120), tipo: a.tipo })
-        }
-        if (subidos.length) await ctx.supabase.from('planos_presupuestos').update({ archivos: subidos }).eq('id', fila.id)
-        await auditar(ctx, 'plano_ia_leido', { tipo: 'plano', id: fila.id, ref: titulo }, { sector: s.id, lineas: lineas.length, dudas: lectura.dudas?.length || 0 })
+        const r = await crearPlanoDesdeArchivos(ctx, datos, {
+            sector: String(form.get('sector') || ''), indicaciones: String(form.get('indicaciones') || ''),
+            clienteId: String(form.get('cliente_id') || ''), cantidad: Number(form.get('cantidad')) || null,
+        })
         revalidatePath('/planos')
-        return { success: true, id: fila.id }
+        return { success: true, id: r.id }
     } catch (e) {
         return { success: false, error: mensajeError(e) }
     }
@@ -236,7 +177,7 @@ export async function guardarAjustesPlano(a: AjustesPlano) {
             sector: SECTORES.some(s => s.id === a.sector) ? a.sector : 'calderia',
             margen: n(a.margen, 0, 500, 30), iva: n(a.iva, 0, 30, 21), manoObra: n(a.manoObra, 0, 500, 0),
             formato: a.formato === 'desglosado' ? 'desglosado' : 'unico', usarMercado: a.usarMercado !== false,
-            largoBarra: n(a.largoBarra, 500, 20000, 6000), chapaA: n(a.chapaA, 500, 6000, 3000), chapaB: n(a.chapaB, 500, 3000, 1500),
+            limiteMes: n(a.limiteMes ?? 40, 1, 1000, 40), largoBarra: n(a.largoBarra, 500, 20000, 6000), chapaA: n(a.chapaA, 500, 6000, 3000), chapaB: n(a.chapaB, 500, 3000, 1500),
             tarifas: Object.fromEntries(Object.entries(a.tarifas || {}).filter(([k, v]) => /^[a-z_.0-9]{2,60}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Math.round(Number(v) * 100) / 100])),
         }
         const { data: actual } = await ctx.supabase.from('calculadora_config').select('*').eq('empresa_id', ctx.empresaId).maybeSingle()

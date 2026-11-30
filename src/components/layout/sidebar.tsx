@@ -22,11 +22,12 @@ import {
     FileSignature,
     Landmark,
     ScanLine,
+    FolderArchive,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
 import { useEmpresa } from '@/hooks/use-empresa'
-import { MODULOS, moduloActivo } from '@/lib/modulos'
+import { MODULOS, moduloActivo, RUTA_FUNCION } from '@/lib/modulos'
 
 interface NavItem {
     href: string
@@ -56,7 +57,7 @@ const secondaryItems: NavItem[] = [
     { href: '/ajustes', label: 'Ajustes', icon: Settings },
 ]
 
-const ICONOS_MODULO: Record<string, React.ElementType> = { calculadora_mecanizado: Calculator, presupuesto_plano: ScanLine }
+const ICONOS_MODULO: Record<string, React.ElementType> = { calculadora_mecanizado: Calculator, presupuesto_plano: ScanLine, documentos: FolderArchive }
 
 // 1. EXTRAEMOS LA INTERFAZ AQUÍ ARRIBA
 interface SidebarContentProps {
@@ -70,6 +71,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
     const { data: empresa } = useEmpresa()
     const nombre = empresa?.nombre_comercial || empresa?.nombre || 'Empresa X'
     // Módulos opcionales activos para esta empresa (p. ej. calculadora de mecanizado)
+    const visible = (i: NavItem) => !RUTA_FUNCION[i.href] || moduloActivo(empresa?.modulos, RUTA_FUNCION[i.href])
     const modulos: NavItem[] = MODULOS.filter(m => moduloActivo(empresa?.modulos, m.id)).map(m => ({ href: m.href, label: m.menu, icon: ICONOS_MODULO[m.id] || Calculator }))
     return (
         <div className="flex flex-col h-full">
@@ -79,7 +81,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                     {empresa?.logo_app_url ? (
                         <img src={empresa.logo_app_url} alt={nombre} className="h-10 w-10 rounded-xl object-contain bg-white/95 p-1 shrink-0" />
                     ) : (
-                        <div className="h-10 w-10 rounded-xl bg-sidebar-primary/20 text-white flex items-center justify-center font-black shrink-0">{nombre.slice(0, 1)}</div>
+                        <div className="h-10 w-10 rounded-xl degradado text-white flex items-center justify-center font-black shrink-0 shadow-[0_6px_18px_-6px_rgba(224,92,255,.7)]">{nombre.slice(0, 1)}</div>
                     )}
                     {!collapsed && (
                         <h1 className="text-[13px] font-black text-white leading-tight tracking-tight uppercase opacity-90 line-clamp-2 animate-in fade-in slide-in-from-left-2 duration-300">
@@ -94,7 +96,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                 {/* Main Modules */}
                 <div className="space-y-1.5">
                     {!collapsed && <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 opacity-70">Gestión</p>}
-                    {navItems.map((item) => {
+                    {navItems.filter(visible).map((item) => {
                         const isActive = item.href === '/' ? pathname === '/' : (pathname === item.href || pathname.startsWith(item.href + '/'))
                         return (
                             <Link
@@ -105,7 +107,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                                 className={cn(
                                     "flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 group relative overflow-hidden",
                                     isActive
-                                        ? "bg-sidebar-primary/10 text-sidebar-primary-foreground shadow-[0_1px_15px_rgba(99,102,241,0.15)] ring-1 ring-sidebar-primary/20"
+                                        ? "bg-sidebar-primary/10 text-sidebar-primary-foreground shadow-[0_1px_18px_rgba(210,123,255,0.18)] ring-1 ring-sidebar-primary/20"
                                         : "text-sidebar-foreground hover:text-white hover:bg-white/5"
                                 )}
                             >
@@ -133,7 +135,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                 {/* Módulos opcionales */}
                 {modulos.length > 0 && (
                     <div className="space-y-1.5">
-                        {!collapsed && <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 opacity-70">Módulos</p>}
+                        {!collapsed && <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 opacity-70">Módulos extra</p>}
                         {modulos.map((item) => {
                             const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
                             return (
@@ -153,7 +155,7 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                 {/* Tools */}
                 <div className="space-y-1.5">
                     {!collapsed && <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 opacity-70">Más</p>}
-                    {secondaryItems.map((item) => {
+                    {secondaryItems.filter(visible).map((item) => {
                         const isActive = item.href === '/' ? pathname === '/' : (pathname === item.href || pathname.startsWith(item.href + '/'))
                         return (
                             <Link
@@ -176,7 +178,18 @@ export function SidebarContent({ collapsed, pathname, onNavigate }: SidebarConte
                 </div>
             </nav>
 
-            <div className="p-4 bg-transparent border-t border-sidebar-border hidden"></div>
+            {/* Firma del producto (30-11-2026): la marca de la web y de Instagram */}
+            <div className="px-4 py-3 border-t border-sidebar-border">
+                <div className={cn('flex items-center gap-2.5', collapsed && 'justify-center')}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/tuerqui/saluda.webp" alt="Tuerqui" width={34} height={34} className="h-8 w-8 object-contain shrink-0" />
+                    {!collapsed && (
+                        <p className="text-[11px] leading-tight text-sidebar-foreground">
+                            <span className="font-bold texto-degradado">IndunexIA Gestión</span><br />de Transforma con IA
+                        </p>
+                    )}
+                </div>
+            </div>
         </div>
     )
 }

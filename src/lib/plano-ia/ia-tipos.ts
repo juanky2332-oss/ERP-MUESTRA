@@ -15,3 +15,6 @@ export interface Lectura {
   legible: boolean; tipo_documento: string; titulo: string; resumen: string; cantidad_conjuntos: number | null;
   elementos: ElementoIA[]; operaciones: OperacionIA[]; componentes: ComponenteIA[]; dudas: string[]; supuestos: string[];
 }
+
+/** Ajustes del presupuesto desde plano de cada empresa (los usan la pantalla, las acciones y Telegram). */
+export type AjustesPlano = import('./partidas.ts').Ajustes & { sector?: string; limiteMes?: number }

@@ -153,7 +153,7 @@ export default function NewGastoPage() {
             }
 
             const { createExpense } = await import('@/actions/expenses')
-            const res = await createExpense({
+            const datosGasto = {
                 fecha: values.fecha,
                 proveedor: values.proveedor,
                 proveedor_cif: values.ocr_data?.proveedor_cif || values.ocr_data?.emisor_cif || null,
@@ -166,7 +166,14 @@ export default function NewGastoPage() {
                 total: values.total,
                 ocr_data: values.ocr_data,
                 archivo_url: fileUrl || null,
-            })
+            }
+            let res: any = await createExpense(datosGasto)
+            if (!res.success && res.duplicado) {
+                if (!window.confirm(`${res.error.message}
+
+¿Guardarlo igualmente?`)) throw new Error('No se ha guardado: ya estaba registrado')
+                res = await createExpense({ ...datosGasto, forzar: true })
+            }
             if (!res.success) throw new Error((res.error as any)?.message || 'No se pudo guardar el gasto')
 
             if (fileUrl) {
@@ -245,7 +252,7 @@ export default function NewGastoPage() {
 
                             <Button
                                 type="button"
-                                className="w-full bg-indigo-600 hover:bg-indigo-700"
+                                className="w-full bg-purple-600 hover:bg-purple-700"
                                 onClick={handleOCR}
                                 disabled={isProcessing || !file}
                             >
@@ -402,7 +409,7 @@ export default function NewGastoPage() {
                                         )
                                     })()}
 
-                                    <Button type="submit" className="w-full bg-[#1E88E5] hover:bg-[#1565C0] mt-4" disabled={isSaving}>
+                                    <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-4" disabled={isSaving}>
                                         {isSaving ? (
                                             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Guardando...</>
                                         ) : (

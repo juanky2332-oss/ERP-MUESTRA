@@ -232,7 +232,7 @@ export function ContactForm({ contactToEdit, onSuccess }: ContactFormProps) {
 
                 <div className="flex justify-end gap-2 pt-4">
                     <Button type="button" variant="outline" onClick={onSuccess}>Cancelar</Button>
-                    <Button type="submit" disabled={isSubmitting} className="bg-[#1E88E5] hover:bg-[#1565C0]">
+                    <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
                         {isSubmitting ? 'Guardando...' : contactToEdit ? 'Actualizar' : 'Crear Contacto'}
                     </Button>
                 </div>

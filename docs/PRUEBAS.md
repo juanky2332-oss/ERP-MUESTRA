@@ -98,3 +98,45 @@ fallidas) y `npm run test:planos` (presupuesto desde plano con IA real: pieza, m
   frase exacta; presupuesto → factura sin control de duplicados; diálogo de vista previa sin título accesible.
 - Pruebas que fallaban por la fecha (escritas en septiembre) o por el aviso de vencidas: corregidas.
 - Pregunta-trampa a El Maikel (clientes inexistentes, precios no dados, datos que no hay): no inventa nada.
+
+## Revisión 08/11/2026 (lo que vende la web frente a lo que hace la app)
+
+Novedades: firma del cliente en la pantalla del móvil (PDF del albarán + hoja de conformidad con firma, DNI,
+incidencias, hora y huella SHA-256, unido a su albarán/factura y al expediente), «Coste de un trabajo» en la
+Calculadora de costes (material + horas + otros + margen, decimales con coma), exportar todos los datos (ZIP con
+CSV + JSON, solo propietario/administrador), planes Básico/Profesional/Pro (`empresas.modulos`, `plan_contratado`;
+`PLAN_EDITABLE=1` solo en la demo), nombre del asistente (`empresas.asistente_nombre`, migración 11) y aviso de
+gastos repetidos (mismo archivo, mismo proveedor y nº, o mismo proveedor, fecha e importe) en web, Telegram y asistente.
+El alta manual de gastos pasa por el servidor (antes se guardaba sin numeración G-xx ni auditoría).
+
+`npm run test:novedades` (Chrome, app arrancada): 40/40.
+
+- **Unitarias:** 66/66 · **Seguridad:** 26/26 · **App + IA:** 19/19 · **Importes:** 12/12 (3 seguidas) · **Interfaz:** 21/21
+- **Calculadora + marca:** 18/18 · **Firmados + informes:** 33/33 · **Correo:** 4/4 · **Logo:** 6/6 · **Planos (mesa):** 8/8
+- **Telegram:** 38/38 · **Telegram total:** 31/31 · **Fiscal:** 38/38 · **Botones:** 155 pulsados, 0 errores
+- Pruebas arregladas: usaban «EMPRESA A» (ahora CLIENTE DEMO 1), test_telegram tenía el puerto fijo y test_fiscal
+  dependía de la fecha (ahora calcula los plazos con el propio calendario de la app).
+
+## Resultados 30/11/2026 (módulos extra, marca y lo que enseñan los reels)
+
+Revisión de la app frente a lo que se promete en los reels e historias de Instagram, con estos cambios:
+- **Módulos extra** (se contratan aparte del plan; el plan ya no los activa ni los quita): Calculadora de costes, Presupuesto desde plano y **Documentos** (nuevo: IndunexIA Documentos dentro del ERP).
+- **Documentos**: varias fotos o PDF de proveedor de golpe → lectura con un modelo barato (una llamada por documento, ~0,2 céntimos), cuentas/CIF/repetidos comprobados por el código, facturas y tickets a Gastos sin revisar, archivo por carpetas (tipo/año/trimestre/proveedor), listado CSV y ZIP para la gestoría o directo a una carpeta del PC. También por Telegram (foto con «proveedor» en el pie o /documentos). Cada documento tiene su ficha (`archivo/meta/<id>.json`) y el índice se recompone solo si el almacén lo sirve viejo.
+- **Presupuesto desde plano, barato**: una llamada por plano (~7 céntimos), el mismo plano nunca se vuelve a leer (se reutiliza la lectura: 2 s y 0 €), tope de planos al mes por empresa (40 por defecto, en «Mis precios y ajustes») y coste real apuntado con su modelo. También por Telegram (/plano o foto con «plano» en el pie) y en el aviso de las 8:00 («presupuestos mientras duermes»).
+- **Aviso diario a las 8:00** de Madrid (cron 07:00 UTC; antes 06:00 = 7:00), con los planos leídos desde ayer y los documentos por revisar.
+- **Reclamar pago**: botones «Más cercano», «Más firme», «Más corto» o «con tus palabras» (modelo barato); en Telegram, el asistente reescribe el correo si se le pide.
+- **Informes**: mejor mes y mes más flojo.
+- **Marca**: colores de transformaconia.com e Instagram (morado #9a1ae6, rosa, índigo y noche), títulos en Poppins, Tuerqui como asistente (botón, cabecera del chat, acceso y menú), firma «IndunexIA Gestión de Transforma con IA». El asistente se llama Tuerqui por defecto.
+- **Arreglado**: `actions/plano-ia.ts` reexportaba un tipo (`export type {…}`) en un archivo `'use server'` y la página del plano no cargaba.
+
+| Prueba | Resultado |
+|---|---|
+| `npm test` (unitarias, + 13 de Documentos) | 104/104 |
+| `node scripts/pruebas/test_telegram.js` | 38/38 |
+| `node scripts/pruebas/test_telegram_total.js` (números de prueba pasados a 87 para no chocar con ALB-97/FAC-97 de la demo) | 31/31 |
+| `node scripts/pruebas/test_modulos_extra.js` (nuevo: /plano, plano reutilizado sin IA, /documentos, factura de proveedor archivada y a Gastos, mismo archivo no se relee) | 11/11 |
+| `node scripts/pruebas/test_marca_y_modulos_ui.js` (nuevo, Chrome real: marca, Tuerqui, Documentos en frío con factura y albarán, plano, informes y módulos extra) | 11/11 |
+| `node scripts/pruebas/test_app.js` | 19/19 |
+| `node scripts/pruebas/test_seguridad.js` | 26/26 |
+
+Coste real de IA medido: documento ≈ 0,002 € (gpt-5.4-mini) · plano nuevo ≈ 0,07 € (gpt-5.4) · plano repetido 0 €.
