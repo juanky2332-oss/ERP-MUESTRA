@@ -384,9 +384,10 @@ export async function listarPruebas(): Promise<FilaPanel[]> {
     return filas
 }
 
-/** ¿Puede ver el panel? Solo los correos de PRUEBAS_ADMIN_EMAILS (o el de GMAIL_USER) y nunca un usuario de prueba. */
+/** ¿Puede ver el panel? Solo los correos de PRUEBAS_ADMIN_EMAILS (si no está, el de GMAIL_USER) y nunca un usuario de prueba. */
 export function esAdminPruebas(email: string | null | undefined, appMetadata: unknown) {
     if (!email || leerPrueba(appMetadata)) return false
+    // 11-12-2026: el panel va por PRUEBAS_ADMIN_EMAILS; el correo de envío ya no decide quién entra
     const lista = (process.env.PRUEBAS_ADMIN_EMAILS || process.env.GMAIL_USER || '').toLowerCase().split(/[,\s]+/).filter(Boolean)
     return lista.includes(email.toLowerCase())
 }

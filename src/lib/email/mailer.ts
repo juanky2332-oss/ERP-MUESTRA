@@ -28,17 +28,25 @@ export interface EmpresaFirma {
 
 let transporter: nodemailer.Transporter | null = null
 
+// 11-12-2026 (dueño: «los correos de la empresa salen de info@transformaconia.com, nunca del correo personal»):
+// si están SMTP_USER y SMTP_PASS se envía por el buzón de la empresa (Hostinger); si no, como antes por Gmail.
+const usaSmtpEmpresa = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS)
+/** Dirección desde la que salen los correos. */
+export const remitente = () => (usaSmtpEmpresa() ? process.env.SMTP_USER : process.env.GMAIL_USER) || ''
+
 function getTransporter() {
-    const user = process.env.GMAIL_USER
-    const pass = process.env.GMAIL_PASS
+    const empresa = usaSmtpEmpresa()
+    const user = empresa ? process.env.SMTP_USER : process.env.GMAIL_USER
+    const pass = empresa ? process.env.SMTP_PASS : process.env.GMAIL_PASS
     if (!user || !pass) {
-        throw new Error('El correo no está configurado: faltan GMAIL_USER y GMAIL_PASS en las variables de entorno.')
+        throw new Error('El correo no está configurado: faltan SMTP_USER y SMTP_PASS (o GMAIL_USER y GMAIL_PASS) en las variables de entorno.')
     }
     if (!transporter) {
+        const port = Number(process.env.SMTP_PORT || 465)
         transporter = nodemailer.createTransport({
-            host: 'smtp.gmail.com',
-            port: 465,
-            secure: true,
+            host: empresa ? process.env.SMTP_HOST || 'smtp.hostinger.com' : 'smtp.gmail.com',
+            port: empresa ? port : 465,
+            secure: empresa ? port === 465 : true,
             auth: { user, pass },
             connectionTimeout: 15000,
             socketTimeout: 30000,
@@ -83,7 +91,7 @@ export async function enviarCorreo(envio: EnvioCorreo, empresa: EmpresaFirma): P
 
     try {
         const info = await getTransporter().sendMail({
-            from: `"${empresa.nombre.replace(/"/g, '')}" <${process.env.GMAIL_USER}>`,
+            from: `"${empresa.nombre.replace(/"/g, '')}" <${remitente()}>`,
             replyTo: empresa.email || undefined,
             to,
             cc: cc.length ? cc : undefined,
@@ -95,7 +103,7 @@ export async function enviarCorreo(envio: EnvioCorreo, empresa: EmpresaFirma): P
     } catch (error: any) {
         const msg = String(error?.message || error)
         if (/Username and Password|BadCredentials|535/.test(msg)) {
-            throw new Error('Gmail rechazó el usuario/contraseña. Revisa GMAIL_USER y GMAIL_PASS (debe ser una contraseña de aplicación).')
+            throw new Error(usaSmtpEmpresa() ? 'El servidor de correo rechazó el usuario/contraseña. Revisa SMTP_USER y SMTP_PASS.' : 'Gmail rechazó el usuario/contraseña. Revisa GMAIL_USER y GMAIL_PASS (debe ser una contraseña de aplicación).')
         }
         throw new Error('No se pudo enviar el correo: ' + msg)
     }
