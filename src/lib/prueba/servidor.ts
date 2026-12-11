@@ -4,9 +4,10 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { enviarCorreo } from '@/lib/email/mailer'
 import { enviar, esc } from '@/lib/telegram/api'
 import {
-    leerPrueba, nuevaPrueba, pruebaCaducada, topeIAAlcanzado, hoyMadrid, correoQueToca,
+    leerPrueba, nuevaPrueba, pruebaCaducada, topeIAAlcanzado, hoyMadrid, correoQueToca, registrarUso, diasRestantes, seccionesTop, type EventoUso,
     MENSAJE_IA_PRUEBA, MENSAJE_PRUEBA_TERMINADA, type AltaPrueba, type Prueba,
 } from './reglas'
+import { sumarDiasISO } from './reglas'
 import { datosEjemplo, ORDEN_EJEMPLO } from './ejemplo'
 
 /** Límites contra abusos del formulario público (se pueden cambiar por variable de entorno). */
@@ -106,7 +107,7 @@ export async function crearPrueba(d: AltaPrueba): Promise<{ email: string; passw
         throw new ErrorAlta('Ahora mismo tenemos muchas pruebas abiertas. Déjanos tus datos en contacto y te damos acceso en cuanto haya hueco.')
     }
 
-    const prueba = nuevaPrueba(d.app)
+    const prueba: Prueba = { ...nuevaPrueba(d.app), ficha: { nombre: d.nombre, empresa: d.empresa, sector: d.sector, movil: d.movil, origen: d.origen } }
     const password = contrasena()
     const { data: creado, error: eUser } = await admin.auth.admin.createUser({
         email: d.email,
@@ -133,6 +134,8 @@ export async function crearPrueba(d: AltaPrueba): Promise<{ email: string; passw
         await admin.auth.admin.deleteUser(userId)
         throw new Error('No se pudo crear la empresa de prueba: ' + (eEmp?.message || ''))
     }
+
+    await admin.auth.admin.updateUserById(userId, { app_metadata: { prueba: { ...prueba, ficha: { ...prueba.ficha, empresa_id: emp.id } } } }).catch(() => { })
 
     const { error: ePerfil } = await admin.from('perfiles').insert({ user_id: userId, empresa_id: emp.id, email: d.email, nombre: d.nombre, rol: 'propietario' })
     if (ePerfil) {
@@ -275,7 +278,32 @@ export async function tareaDiariaPruebas(): Promise<{ correos: number; cerradas:
         }
         if (data.users.length < 200) break
     }
+    try { await resumenDiarioPruebas() } catch (e) { console.error('Resumen de pruebas:', e) }
     return { correos, cerradas }
+}
+
+/** Resumen diario para el responsable (Telegram): altas, uso, instalaciones y quién termina pronto. */
+export async function resumenDiarioPruebas() {
+    const filas = await listarPruebas()
+    if (!filas.length) return
+    const hoy = hoyMadrid()
+    const ayer = sumarDiasISO(hoy, -1)
+    const activas = filas.filter(f => f.estado === 'activa')
+    const nuevas = filas.filter(f => f.prueba.desde === ayer)
+    const usaronAyer = activas.filter(f => f.prueba.uso?.dias?.includes(ayer))
+    const instaladas = activas.filter(f => f.prueba.uso?.instalada)
+    const acaban = activas.filter(f => f.diasRestantes <= 2)
+    const dormidas = activas.filter(f => !f.prueba.uso?.dias?.length && f.prueba.desde < ayer)
+    const nombre = (f: FilaPanel) => `${esc(f.prueba.ficha?.nombre || f.email)}${f.prueba.ficha?.empresa ? ' · ' + esc(f.prueba.ficha.empresa) : ''}`
+    const lineas = [
+        `📊 <b>Pruebas gratis</b>: ${activas.length} activas · ${instaladas.length} con la app instalada`,
+        `🆕 Ayer se apuntaron: ${nuevas.length}${nuevas.length ? '\n' + nuevas.map(f => '  • ' + nombre(f)).join('\n') : ''}`,
+        `👀 Ayer la usaron: ${usaronAyer.length}`,
+        acaban.length ? `⏳ Terminan en 2 días o menos (buen momento para llamar):\n${acaban.map(f => `  • ${nombre(f)} · 📱 ${esc(f.prueba.ficha?.movil || '-')}`).join('\n')}` : '',
+        dormidas.length ? `😴 Se apuntaron y no han vuelto a entrar: ${dormidas.length}` : '',
+        `🔎 Detalle: ${APP_URL()}/prueba/panel`,
+    ].filter(Boolean)
+    await avisarResponsable(lineas.join('\n'))
 }
 
 // ───────────────────────── Correos desde una prueba ─────────────────────────
@@ -297,4 +325,68 @@ export async function ajustarEnvioPrueba<T extends { to: string | string[]; cc?:
 /** En la prueba no se invitan más usuarios (la prueba es personal). */
 export async function exigirNoPrueba(userId: string, que: string) {
     if (await pruebaDeUsuario(userId)) throw new Error(`${que} no está disponible en la prueba gratis. Pide una videollamada y lo dejamos montado.`)
+}
+
+// ───────────────────────── Control de uso ─────────────────────────
+
+/** Apunta que el usuario de prueba ha abierto una pantalla o instalado la app. */
+export async function apuntarUso(userId: string, e: EventoUso) {
+    const admin = createAdminClient()
+    const { data } = await admin.auth.admin.getUserById(userId)
+    const p = leerPrueba(data?.user?.app_metadata)
+    if (!p || !data?.user) return false
+    const nueva = registrarUso(p, e)
+    await admin.auth.admin.updateUserById(userId, { app_metadata: { ...data.user.app_metadata, prueba: nueva } })
+    if (e.tipo === 'instalada' && !p.uso?.instalada) {
+        avisarResponsable(`📲 ${esc(p.ficha?.nombre || data.user.email)} (${esc(p.ficha?.empresa || '')}) ha instalado la app${e.dispositivo === 'movil' ? ' en el móvil' : ''}.`).catch(() => { })
+    }
+    return true
+}
+
+export interface FilaPanel {
+    userId: string
+    email: string
+    prueba: Prueba
+    estado: 'activa' | 'terminada'
+    diasRestantes: number
+    creados: Record<string, number>
+    top: string[]
+}
+
+const TABLAS_USO = ['presupuestos', 'albaranes', 'facturas', 'gastos', 'contactos'] as const
+
+/** Todas las pruebas con su uso, para el panel. Las más recientes primero. */
+export async function listarPruebas(): Promise<FilaPanel[]> {
+    const admin = createAdminClient()
+    const filas: FilaPanel[] = []
+    for (let page = 1; page <= 20; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+        if (error || !data?.users?.length) break
+        for (const u of data.users) {
+            const p = leerPrueba(u.app_metadata)
+            if (!p || !u.email) continue
+            filas.push({ userId: u.id, email: u.email, prueba: p, estado: pruebaCaducada(p) ? 'terminada' : 'activa', diasRestantes: diasRestantes(p), creados: {}, top: seccionesTop(p.uso) })
+        }
+        if (data.users.length < 200) break
+    }
+    filas.sort((a, b) => b.prueba.desde.localeCompare(a.prueba.desde))
+    // Lo que ha creado él (lo posterior al alta; los datos de ejemplo se crean en el mismo minuto).
+    await Promise.all(filas.slice(0, 100).map(async f => {
+        const empresaId = f.prueba.ficha?.empresa_id
+        if (!empresaId) return
+        const { data: u } = await admin.auth.admin.getUserById(f.userId)
+        const desde = new Date(new Date(u?.user?.created_at || f.prueba.desde).getTime() + 120_000).toISOString()
+        await Promise.all(TABLAS_USO.map(async t => {
+            const { count } = await admin.from(t).select('id', { count: 'exact', head: true }).eq('empresa_id', empresaId).gt('created_at', desde)
+            f.creados[t] = count || 0
+        }))
+    }))
+    return filas
+}
+
+/** ¿Puede ver el panel? Solo los correos de PRUEBAS_ADMIN_EMAILS (o el de GMAIL_USER) y nunca un usuario de prueba. */
+export function esAdminPruebas(email: string | null | undefined, appMetadata: unknown) {
+    if (!email || leerPrueba(appMetadata)) return false
+    const lista = (process.env.PRUEBAS_ADMIN_EMAILS || process.env.GMAIL_USER || '').toLowerCase().split(/[,\s]+/).filter(Boolean)
+    return lista.includes(email.toLowerCase())
 }
