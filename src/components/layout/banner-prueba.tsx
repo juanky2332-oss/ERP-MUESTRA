@@ -1,9 +1,20 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { Download, Rocket, Video, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { leerPrueba, diasRestantes, type Prueba } from '@/lib/prueba/reglas'
+
+/** Avisa al servidor del uso de la prueba (nunca molesta: si falla, se calla). */
+function apuntar(datos: Record<string, string>) {
+    fetch('/api/prueba/uso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), keepalive: true }).catch(() => { })
+}
+
+function dispositivo() {
+    if (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) return 'app'
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'movil' : 'ordenador'
+}
 
 type EventoInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
@@ -17,6 +28,22 @@ export function BannerPrueba() {
     const [ios, setIos] = useState(false)
     const [ayudaIos, setAyudaIos] = useState(false)
     const [instalada, setInstalada] = useState(false)
+    const pathname = usePathname()
+
+    // Control de uso: cada pantalla (una vez cada 10 min por pantalla) y la instalación.
+    useEffect(() => {
+        if (!prueba || !pathname) return
+        const clave = 'uso:' + pathname
+        const antes = Number(sessionStorage.getItem(clave) || 0)
+        if (Date.now() - antes < 10 * 60_000) return
+        sessionStorage.setItem(clave, String(Date.now()))
+        const d = dispositivo()
+        apuntar({ tipo: 'visita', ruta: pathname, dispositivo: d })
+        if (d === 'app' && !prueba.uso?.instalada && !localStorage.getItem('uso:instalada')) {
+            localStorage.setItem('uso:instalada', '1')
+            apuntar({ tipo: 'instalada', dispositivo: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'movil' : 'ordenador' })
+        }
+    }, [prueba, pathname])
 
     useEffect(() => {
         createClient().auth.getUser().then(({ data }) => setPrueba(leerPrueba(data.user?.app_metadata)))
@@ -26,7 +53,10 @@ export function BannerPrueba() {
         queueMicrotask(() => { setInstalada(!!standalone); setIos(/iPhone|iPad|iPod/.test(navigator.userAgent)) })
         const f = (e: Event) => { e.preventDefault(); setInstalar(e as EventoInstalar) }
         window.addEventListener('beforeinstallprompt', f)
-        const ok = () => { setInstalada(true); setInstalar(null) }
+        const ok = () => {
+            setInstalada(true); setInstalar(null)
+            if (!localStorage.getItem('uso:instalada')) { localStorage.setItem('uso:instalada', '1'); apuntar({ tipo: 'instalada', dispositivo: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'movil' : 'ordenador' }) }
+        }
         window.addEventListener('appinstalled', ok)
         return () => { window.removeEventListener('beforeinstallprompt', f); window.removeEventListener('appinstalled', ok) }
     }, [])

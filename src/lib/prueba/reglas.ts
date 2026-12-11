@@ -29,6 +29,50 @@ export interface Prueba {
     correos?: number[]
     /** Ya se le avisó de que terminó. */
     cerrada?: boolean
+    /** Datos del alta (para el panel de control). */
+    ficha?: { nombre?: string; empresa?: string; sector?: string; movil?: string; origen?: string; empresa_id?: string }
+    /** Cómo la usa (lo apunta la propia app). */
+    uso?: UsoPrueba
+}
+
+export interface UsoPrueba {
+    /** Días (YYYY-MM-DD) en que ha entrado. */
+    dias: string[]
+    /** Pantallas abiertas en total. */
+    visitas: number
+    /** Última vez que entró (ISO). */
+    ultima?: string
+    /** Pantallas abiertas por sección (facturas, presupuestos, documentos...). */
+    secciones: Record<string, number>
+    /** Día en que instaló la app (móvil u ordenador). */
+    instalada?: string
+    /** Desde dónde entra: movil | ordenador | app. */
+    dispositivo?: string
+}
+
+export type EventoUso = { tipo: 'visita'; ruta: string; dispositivo?: string } | { tipo: 'instalada'; dispositivo?: string }
+
+/** Sección a partir de la ruta: /facturas/123 → facturas, / → inicio. Solo letras, para no guardar ids. */
+export function seccionDe(ruta: string): string {
+    const s = String(ruta || '/').split('?')[0].split('/').filter(Boolean)[0] || 'inicio'
+    return /^[a-z][a-z-]{1,30}$/.test(s) ? s : 'otra'
+}
+
+/** Apunta un evento de uso en la prueba (función pura: devuelve la prueba nueva). */
+export function registrarUso(p: Prueba, e: EventoUso, ahora = new Date()): Prueba {
+    const hoy = hoyMadrid(ahora)
+    const u: UsoPrueba = { dias: [], visitas: 0, secciones: {}, ...(p.uso || {}) }
+    const dias = u.dias.includes(hoy) ? u.dias : [...u.dias, hoy].slice(-60)
+    const dispositivo = ['movil', 'ordenador', 'app'].includes(String(e.dispositivo)) ? e.dispositivo : u.dispositivo
+    if (e.tipo === 'instalada') return { ...p, uso: { ...u, dias, dispositivo, instalada: u.instalada || hoy, ultima: ahora.toISOString() } }
+    const sec = seccionDe(e.ruta)
+    const secciones = { ...u.secciones, [sec]: (u.secciones[sec] || 0) + 1 }
+    return { ...p, uso: { ...u, dias, dispositivo, visitas: u.visitas + 1, secciones, ultima: ahora.toISOString() } }
+}
+
+/** Secciones más usadas, de más a menos. */
+export function seccionesTop(u: UsoPrueba | undefined, n = 3): string[] {
+    return Object.entries(u?.secciones || {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k)
 }
 
 export function hoyMadrid(ahora = new Date()): string {
