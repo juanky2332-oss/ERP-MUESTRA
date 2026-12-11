@@ -15,7 +15,7 @@ Para que el envío de correos funcione (especialmente con Gmail), no puedes usar
 Debes añadir (o actualizar) estas dos líneas en tu archivo `.env.local` en la raíz del proyecto:
 
 ```bash
-GMAIL_USER="juanky2332@gmail.com"
+GMAIL_USER="tu-correo@gmail.com"
 GMAIL_PASS="xxxx xxxx xxxx xxxx"  # Los 16 caracteres sin espacios, generados en el paso 2
 ```
 

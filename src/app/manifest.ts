@@ -10,21 +10,10 @@ export default function manifest(): MetadataRoute.Manifest {
         background_color: '#ffffff',
         theme_color: '#120c1c',
         icons: [
-            {
-                src: '/icon.svg',
-                sizes: 'any',
-                type: 'image/svg+xml',
-            },
-            {
-                src: '/icon-192.png',
-                sizes: '192x192',
-                type: 'image/png',
-            },
-            {
-                src: '/icon-512.png',
-                sizes: '512x512',
-                type: 'image/png',
-            },
+            // Al instalarla (móvil u ordenador) sale la «T» de Transforma con IA.
+            { src: '/app-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/app-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/app-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
     }
 }
