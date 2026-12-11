@@ -7,12 +7,13 @@ import {
     leerPrueba, nuevaPrueba, pruebaCaducada, topeIAAlcanzado, hoyMadrid, correoQueToca,
     MENSAJE_IA_PRUEBA, MENSAJE_PRUEBA_TERMINADA, type AltaPrueba, type Prueba,
 } from './reglas'
+import { datosEjemplo, ORDEN_EJEMPLO } from './ejemplo'
 
 /** Límites contra abusos del formulario público (se pueden cambiar por variable de entorno). */
 const MAX_HORA = () => Number(process.env.PRUEBAS_MAX_HORA || 15)
 const MAX_MES = () => Number(process.env.PRUEBAS_MAX_MES || 150)
 /** Tope INTERNO de IA por usuario de prueba, en euros. No se anuncia en ningún sitio. */
-const TOPE_IA_PRUEBA = () => Number(process.env.PRUEBA_TOPE_IA_EUR || 0.5)
+const TOPE_IA_PRUEBA = () => Number(process.env.PRUEBA_TOPE_IA_EUR || 0.2)
 
 /** Dirección pública de la prueba (los correos nunca enseñan «vercel.app»). */
 export const APP_URL = () => (process.env.PRUEBA_URL || 'https://erp.transformaconia.com').replace(/\/$/, '')
@@ -65,13 +66,13 @@ export async function sumarGastoPrueba(userId: string, coste: number) {
     if (!p) return
     const gasto = Math.round(((Number(p.gasto) || 0) + coste) * 100000) / 100000
     await guardarPrueba(userId, { ...p, gasto })
-    // Aviso interno (solo a Juanky) la primera vez que llega al tope.
+    // Aviso interno (solo al responsable) la primera vez que llega al tope.
     if (!topeIAAlcanzado(p, TOPE_IA_PRUEBA()) && gasto >= TOPE_IA_PRUEBA()) {
-        avisarJuanky(`🔒 Prueba sin IA: un usuario ha llegado al tope interno de IA (${gasto.toFixed(2)} €). Sigue usando el resto del ERP.`).catch(() => { })
+        avisarResponsable(`🔒 Prueba sin IA: un usuario ha llegado al tope interno de IA (${gasto.toFixed(2)} €). Sigue usando el resto del ERP.`).catch(() => { })
     }
 }
 
-export async function avisarJuanky(texto: string) {
+export async function avisarResponsable(texto: string) {
     const chat = process.env.PRUEBAS_AVISO_CHAT_ID
     if (!chat || !process.env.TELEGRAM_BOT_TOKEN) return
     await enviar(chat, texto)
@@ -88,7 +89,7 @@ export class ErrorAlta extends Error { }
 
 /**
  * Da de alta una prueba: su empresa (con datos de ejemplo), su usuario
- * propietario, el correo de bienvenida y el aviso a Juanky por Telegram.
+ * propietario, el correo de bienvenida y el aviso al responsable por Telegram.
  */
 export async function crearPrueba(d: AltaPrueba): Promise<{ email: string; password: string; correoEnviado: boolean }> {
     const admin = createAdminClient()
@@ -101,7 +102,7 @@ export async function crearPrueba(d: AltaPrueba): Promise<{ email: string; passw
         admin.from('empresas').select('id', { count: 'exact', head: true }).contains('modulos', { prueba: true }).gte('created_at', inicioMes),
     ])
     if ((hora || 0) >= MAX_HORA() || (mes || 0) >= MAX_MES()) {
-        avisarJuanky(`⚠️ Pruebas en pausa: se ha llegado al máximo (${hora}/h, ${mes}/mes). ${esc(d.email)} no ha podido apuntarse.`).catch(() => { })
+        avisarResponsable(`⚠️ Pruebas en pausa: se ha llegado al máximo (${hora}/h, ${mes}/mes). ${esc(d.email)} no ha podido apuntarse.`).catch(() => { })
         throw new ErrorAlta('Ahora mismo tenemos muchas pruebas abiertas. Déjanos tus datos en contacto y te damos acceso en cuanto haya hueco.')
     }
 
@@ -147,7 +148,7 @@ export async function crearPrueba(d: AltaPrueba): Promise<{ email: string; passw
         await enviarCorreo({ to: d.email, subject: 'Tu prueba gratis de IndunexIA ya está lista', cuerpo: correoBienvenida(d, password, prueba) }, FIRMA)
     } catch { correoEnviado = false }
 
-    avisarJuanky(
+    avisarResponsable(
         `🆕 <b>Prueba nueva</b> (${d.app === 'documentos' ? 'Documentos' : 'Gestión'})\n` +
         `👤 ${esc(d.nombre)} · ${esc(d.empresa)}\n🏭 ${esc(d.sector)}\n📧 ${esc(d.email)}\n📱 ${esc(d.movil)}\n` +
         `🔗 Origen: ${esc(d.origen)}\n📅 Hasta el ${prueba.hasta}` +
@@ -168,7 +169,7 @@ Entra aquí: ${APP_URL()}/login?next=${encodeURIComponent(inicio)}
 Usuario: ${d.email}
 Contraseña: ${password}
 
-Lleva datos de ejemplo para que veas todo funcionando desde el primer minuto: clientes, presupuestos, facturas y gastos. Puedes borrarlos y meter los tuyos.
+Lleva unos pocos datos inventados para que veas todo funcionando desde el primer minuto: 3 clientes, 2 presupuestos, 2 facturas y 2 gastos. Puedes borrarlos y meter los tuyos.
 
 Por dónde empezar (5 minutos):
 1. Haz un presupuesto y pásalo a albarán y a factura con un clic.
@@ -189,59 +190,25 @@ export function fechaLarga(iso: string) {
 // ───────────────────────── Datos de ejemplo ─────────────────────────
 
 /**
- * Copia a la empresa de prueba una muestra de los datos ficticios de la empresa
- * plantilla (Empresa X): clientes, proveedores, catálogo, presupuestos, albaranes,
- * facturas y gastos. Reasigna los ids enlazados y quita los archivos (son de otra
- * empresa). Si una tabla falla se sigue con las demás: la prueba nunca se cae por esto.
+ * Mete en la empresa de prueba unos pocos datos INVENTADOS (ver ejemplo.ts).
+ * Nunca se copian datos de otras empresas. Si una tabla falla (columna que no
+ * existe en esta base de datos...) se reintenta con lo mínimo y se sigue:
+ * la prueba nunca se cae por esto.
  */
 export async function copiarDatosEjemplo(empresaId: string): Promise<Record<string, number>> {
     const admin = createAdminClient()
-    let plantilla = process.env.PRUEBA_PLANTILLA_EMPRESA_ID
-    if (!plantilla) {
-        const { data } = await admin.from('empresas').select('id').order('created_at').limit(1).maybeSingle()
-        plantilla = data?.id
-    }
-    if (!plantilla || plantilla === empresaId) return {}
-
-    const mapa: Record<string, Map<string, string>> = {}
+    const datos = datosEjemplo(empresaId, hoyMadrid())
     const hecho: Record<string, number> = {}
-    // tabla → { columna enlazada: tabla a la que apunta }. El resto de *_id se vacía.
-    const pasos: { tabla: string; limite: number; enlaces: Record<string, string> }[] = [
-        { tabla: 'contactos', limite: 15, enlaces: {} },
-        { tabla: 'proveedores', limite: 12, enlaces: {} },
-        { tabla: 'catalogo', limite: 40, enlaces: { proveedor_id: 'proveedores' } },
-        { tabla: 'presupuestos', limite: 12, enlaces: { cliente_id: 'contactos' } },
-        { tabla: 'albaranes', limite: 10, enlaces: { cliente_id: 'contactos', presupuesto_id: 'presupuestos' } },
-        { tabla: 'facturas', limite: 10, enlaces: { cliente_id: 'contactos' } },
-        { tabla: 'gastos', limite: 15, enlaces: { proveedor_id: 'proveedores' } },
-    ]
-    const ARCHIVOS = /(_url|_path|archivo|adjunto)$/
-    for (const paso of pasos) {
-        try {
-            const { data: filas, error } = await admin.from(paso.tabla).select('*').eq('empresa_id', plantilla).order('created_at', { ascending: false }).limit(paso.limite)
-            if (error || !filas?.length) continue
-            const ids = new Map<string, string>()
-            const nuevas = filas.map((f: Record<string, unknown>) => {
-                const nuevoId = crypto.randomUUID()
-                ids.set(String(f.id), nuevoId)
-                const fila: Record<string, unknown> = { ...f, id: nuevoId, empresa_id: empresaId }
-                for (const k of Object.keys(fila)) {
-                    if (k === 'id' || k === 'empresa_id') continue
-                    if (k in paso.enlaces) fila[k] = fila[k] ? (mapa[paso.enlaces[k]]?.get(String(fila[k])) ?? null) : null
-                    else if (k.endsWith('_id') || k === 'usuario_id' || k === 'creado_por') fila[k] = null
-                    else if (ARCHIVOS.test(k)) fila[k] = null
-                    else if (k === 'albaranes_incluidos' || k === 'albaran_ids') fila[k] = Array.isArray(fila[k]) ? [] : null
-                    else if (k === 'embedding' || k === 'search_vector') delete fila[k]
-                }
-                return fila
-            })
-            const { error: eIns } = await admin.from(paso.tabla).insert(nuevas)
-            if (eIns) { console.error(`Prueba: no se copió ${paso.tabla}:`, eIns.message); continue }
-            mapa[paso.tabla] = ids
-            hecho[paso.tabla] = nuevas.length
-        } catch (e) {
-            console.error(`Prueba: error copiando ${paso.tabla}:`, e)
+    const OPCIONALES = ['observaciones', 'cliente_email', 'cliente_telefono', 'proveedor_cif', 'proveedor_id', 'categoria_habitual', 'categoria', 'ciudad', 'provincia', 'presupuesto_id', 'fecha_vencimiento', 'subtotal']
+    for (const tabla of ORDEN_EJEMPLO) {
+        const filas = datos[tabla]
+        let { error } = await admin.from(tabla).insert(filas)
+        if (error) {
+            const minimas = filas.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !OPCIONALES.includes(k))))
+            ;({ error } = await admin.from(tabla).insert(minimas))
         }
+        if (error) console.error(`Prueba: no se metieron los ${tabla} de ejemplo:`, error.message)
+        else hecho[tabla] = filas.length
     }
     return hecho
 }
@@ -269,7 +236,7 @@ const CORREOS: Record<number, { asunto: string; cuerpo: (nombre: string) => stri
 
 /**
  * Cada día: correos de ayuda (días 1, 3, 7 y 12), cierre de las pruebas que
- * terminan (se bloquea el acceso y se avisa a Juanky) y resumen para Juanky.
+ * terminan (se bloquea el acceso y se avisa al responsable).
  */
 export async function tareaDiariaPruebas(): Promise<{ correos: number; cerradas: number }> {
     const admin = createAdminClient()
@@ -292,7 +259,7 @@ export async function tareaDiariaPruebas(): Promise<{ correos: number; cerradas:
                         subject: 'Tu prueba gratis ha terminado',
                         cuerpo: `Hola ${nombre},\n\nTu prueba de IndunexIA terminó ayer. Guardamos lo que hiciste durante 30 días: si quieres seguir, pide una videollamada y lo dejamos montado con tus datos.\n\nPide hora aquí: ${URL_VIDEOLLAMADA()}\n\nGracias por probarlo.`,
                     }, FIRMA).catch(() => { })
-                    await avisarJuanky(`⌛ Prueba terminada: ${esc(u.email)} (desde el ${p.desde}). Buen momento para llamarle.`).catch(() => { })
+                    await avisarResponsable(`⌛ Prueba terminada: ${esc(u.email)} (desde el ${p.desde}). Buen momento para llamarle.`).catch(() => { })
                     cerradas++
                     continue
                 }
