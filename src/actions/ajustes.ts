@@ -1,5 +1,6 @@
 'use server'
 
+import { exigirNoPrueba } from '@/lib/prueba/servidor'
 import { revalidatePath } from 'next/cache'
 import { randomInt } from 'crypto'
 import { getContexto, requirePermiso, mensajeError } from '@/lib/auth'
@@ -55,6 +56,10 @@ export async function guardarEmpresa(datos: any) {
             const ids = [...MODULOS.map(m => m.id), ...FUNCIONES_PLAN.map(f => f.id)]
             const nuevo: Record<string, any> = Object.fromEntries(ids.map(id => [id, payload.modulos?.[id] !== false && (!incluido || incluido[id] !== false)]))
             if (contratado) nuevo.plan_contratado = contratado
+            // Prueba gratis: se queda con su plan y sus módulos (no se puede encender lo que no entra).
+            if (actual?.modulos?.prueba) {
+                Object.assign(nuevo, { prueba: true, plan_contratado: actual.modulos.plan_contratado, presupuesto_plano: false, calculadora_mecanizado: false, telegram: false })
+            }
             payload.modulos = nuevo
         }
         if ('ia_limite_mensual' in payload) payload.ia_limite_mensual = Math.max(0, Number(payload.ia_limite_mensual) || 0)
@@ -135,6 +140,7 @@ export async function invitarUsuario(datos: { email: string; nombre: string; rol
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Email no válido.')
         if (!ROLES.some(r => r.value === datos.rol)) throw new Error('Rol no válido')
         if (datos.rol === 'propietario' && ctx.rol !== 'propietario') throw new Error('Solo un propietario puede nombrar propietarios.')
+        await exigirNoPrueba(ctx.userId, 'Dar de alta más usuarios')
         const admin = createAdminClient()
         const pass = passwordTemporal()
 

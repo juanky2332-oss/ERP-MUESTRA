@@ -569,6 +569,7 @@ const textoError = (e: unknown) => (e && typeof e === 'object' && 'message' in e
 
 async function extraerDatosJustificante(s: Sesion, buffer: Buffer, tipo: string): Promise<{ numero_factura?: string; importe?: number; fecha?: string; metodo?: string }> {
     if (!process.env.OPENAI_API_KEY || tipo.includes('pdf')) return {}
+    if (!(await comprobarCupoIA(s.ctx)).ok) return {}
     try {
         const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
         const res = await openai.chat.completions.create({

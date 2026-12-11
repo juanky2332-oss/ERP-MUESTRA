@@ -1,7 +1,7 @@
 import { OpenAI } from "openai"
 import { NextResponse } from "next/server"
 import { getContexto } from "@/lib/auth"
-import { registrarUsoIA } from "@/lib/ai/uso"
+import { registrarUsoIA, comprobarCupoIA } from "@/lib/ai/uso"
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY
@@ -10,6 +10,8 @@ const openai = new OpenAI({
 export async function POST(req: Request) {
     try {
         const ctx = await getContexto()
+        const cupo = await comprobarCupoIA(ctx)
+        if (!cupo.ok) return NextResponse.json({ error: cupo.mensaje }, { status: 429 })
         const formData = await req.formData()
         const audioFile = formData.get('audio') as File
 

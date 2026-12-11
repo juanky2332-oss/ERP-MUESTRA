@@ -1,4 +1,5 @@
 import 'server-only'
+import { ajustarEnvioPrueba } from '@/lib/prueba/servidor'
 import type { Contexto } from '@/lib/auth'
 import { assertPermiso } from '@/lib/auth'
 import { generatePDF } from '@/lib/pdf-generator'
@@ -155,13 +156,13 @@ export async function enviarDocumentoPorCorreo(ctx: Contexto, params: {
     const empresa = await getEmpresa(ctx)
     const pdf = await pdfDeDocumento(doc, params.tipo, ctx)
 
-    const res = await enviarCorreo({
+    const res = await enviarCorreo(await ajustarEnvioPrueba(ctx, {
         to: params.destinatarios,
         cc: params.cc,
         subject: params.asunto,
         cuerpo: params.cuerpo,
         attachments: [{ filename: nombreArchivo(doc, params.tipo), content: pdf, contentType: 'application/pdf' }],
-    }, empresa)
+    }), empresa)
 
     if (params.motivo !== 'reclamacion') await marcarEnviado(ctx, params.tipo, doc)
 

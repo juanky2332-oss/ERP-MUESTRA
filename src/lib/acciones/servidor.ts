@@ -1,4 +1,5 @@
 import 'server-only'
+import { ajustarEnvioPrueba } from '@/lib/prueba/servidor'
 import type { Contexto } from '@/lib/auth'
 import { assertPermiso, ErrorPermiso } from '@/lib/auth'
 import { tienePermiso } from '@/lib/permisos'
@@ -165,7 +166,7 @@ async function ejecutarSegunTipo(ctx: Contexto, a: Accion): Promise<ResultadoAcc
                 adjuntos.push({ filename: nombreArchivo(doc, a.tipo), content: await pdfDeDocumento(doc, a.tipo, ctx), contentType: 'application/pdf' })
             }
             const empresa = await getEmpresa(ctx)
-            const res = await enviarCorreo({ to: p.destinatarios, cc: p.cc, subject: p.asunto, cuerpo: p.cuerpo, attachments: adjuntos }, empresa)
+            const res = await enviarCorreo(await ajustarEnvioPrueba(ctx, { to: p.destinatarios, cc: p.cc, subject: p.asunto, cuerpo: p.cuerpo, attachments: adjuntos }), empresa)
             await registrarEnvio(ctx, {
                 destinatario: res.cc.length ? `${res.to.join(', ')} (CC: ${res.cc.join(', ')})` : res.to.join(', '),
                 tipo_documento: p.tipoDestinatario === 'proveedor' ? 'Correo a proveedor' : 'Correo',

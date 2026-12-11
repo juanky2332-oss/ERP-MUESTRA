@@ -2,13 +2,13 @@ import { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: 'Empresa X ERP',
-        short_name: 'Empresa X',
-        description: 'Sistema de Gestión - Empresa X, S.L.',
+        name: 'IndunexIA Gestión',
+        short_name: 'IndunexIA',
+        description: 'IndunexIA Gestión, de Transforma con IA',
         start_url: '/',
         display: 'standalone',
         background_color: '#ffffff',
-        theme_color: '#1E40AF',
+        theme_color: '#120c1c',
         icons: [
             {
                 src: '/icon.svg',

@@ -1,5 +1,6 @@
 'use server'
 
+import { ajustarEnvioPrueba } from '@/lib/prueba/servidor'
 import { requirePermiso, mensajeError } from '@/lib/auth'
 import { enviarCorreo, getEmpresa, registrarEnvio } from '@/lib/email/mailer'
 import { auditar } from '@/lib/auditoria'
@@ -24,7 +25,7 @@ export async function sendEmailAction(formData: FormData) {
         })))
 
         const empresa = await getEmpresa(ctx)
-        const res = await enviarCorreo({ to, cc, subject, cuerpo: html, esHtml: true, attachments }, empresa)
+        const res = await enviarCorreo(await ajustarEnvioPrueba(ctx, { to, cc, subject, cuerpo: html, esHtml: true, attachments }), empresa)
 
         const tipoDoc = (formData.get('tipo_documento') as string) || 'Documento'
         const numeroDoc = (formData.get('numero_documento') as string) || null
