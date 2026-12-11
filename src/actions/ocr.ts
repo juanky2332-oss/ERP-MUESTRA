@@ -3,6 +3,7 @@
 import { getContexto, mensajeError } from '@/lib/auth'
 import { leerDocumentoConIA } from '@/lib/ocr/leer'
 import { descargarArchivo } from '@/lib/archivos-servidor'
+import { exigirCupoIA, registrarLecturaIA } from '@/lib/ai/uso'
 
 /**
  * OCR de un archivo ya subido al almacenamiento privado del ERP.
@@ -12,8 +13,11 @@ import { descargarArchivo } from '@/lib/archivos-servidor'
 export async function processDocumentWithOCR(url: string) {
     try {
         const ctx = await getContexto()
+        await exigirCupoIA(ctx)
         const archivo = await descargarArchivo(ctx, url)
-        return await leerDocumentoConIA(archivo.buffer, archivo.contentType)
+        const r = await leerDocumentoConIA(archivo.buffer, archivo.contentType)
+        registrarLecturaIA(ctx, 'ocr_documento', r.tokens).catch(() => { })
+        return r
     } catch (e) {
         return { success: false, error: mensajeError(e) }
     }

@@ -3,6 +3,7 @@
 import { getContexto, assertPermiso, mensajeError } from '@/lib/auth'
 import { tipoIva } from '@/lib/documentos/totales'
 import { leerDocumentoConIA } from '@/lib/ocr/leer'
+import { exigirCupoIA, registrarLecturaIA } from '@/lib/ai/uso'
 import { subirArchivo } from '@/lib/archivos-servidor'
 import { vincularProveedor } from '@/lib/gastos/servidor'
 import { auditar } from '@/lib/auditoria'
@@ -21,7 +22,7 @@ type ProcessExpenseResult =
 
 export async function processExpense(formData: FormData): Promise<ProcessExpenseResult> {
     let ctx
-    try { ctx = await getContexto(); assertPermiso(ctx, 'gastos'); await exigirFuncion(ctx, 'gastos_ia') } catch (e) { return { success: false, error: mensajeError(e) } }
+    try { ctx = await getContexto(); assertPermiso(ctx, 'gastos'); await exigirFuncion(ctx, 'gastos_ia'); await exigirCupoIA(ctx) } catch (e) { return { success: false, error: mensajeError(e) } }
     const supabase = ctx.supabase
     const file = formData.get('file') as File
 
@@ -40,6 +41,7 @@ export async function processExpense(formData: FormData): Promise<ProcessExpense
 
         // 2. OCR directamente sobre el contenido
         const ocrResult = await leerDocumentoConIA(buffer, file.type || '')
+        registrarLecturaIA(ctx, 'ocr_gasto_web', ocrResult.tokens).catch(() => { })
         if (!ocrResult.success) {
             return { success: false, error: `Error OCR: ${ocrResult.error}` }
         }

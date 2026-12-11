@@ -12,6 +12,7 @@ import { avisosEmpresa } from '@/lib/fiscal/servidor'
 import { DIAS_RECORDATORIO_TELEGRAM, fechaES } from '@/lib/fiscal/calendario'
 import { empresaTiene } from '@/lib/modulos-servidor'
 import { leerIndice } from '@/lib/documentos-ia/servidor'
+import { tareaDiariaPruebas } from '@/lib/prueba/servidor'
 
 export const maxDuration = 300
 
@@ -25,7 +26,11 @@ export async function GET(req: NextRequest) {
     if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
         return NextResponse.json({ ok: false }, { status: 401 })
     }
-    if (!process.env.TELEGRAM_BOT_TOKEN) return NextResponse.json({ ok: true, enviados: 0, motivo: 'sin bot' })
+    // Prueba gratis: correos de ayuda y cierre de las que terminan (va antes que Telegram).
+    let pruebas: { correos: number; cerradas: number } | { error: string } = { correos: 0, cerradas: 0 }
+    try { pruebas = await tareaDiariaPruebas() } catch (e: any) { pruebas = { error: String(e?.message || e) } }
+
+    if (!process.env.TELEGRAM_BOT_TOKEN) return NextResponse.json({ ok: true, enviados: 0, motivo: 'sin bot', pruebas })
 
     const admin = createAdminClient()
     const { data: links } = await admin.from('telegram_links').select('id, chat_id, user_id, notificaciones').eq('linked', true)
@@ -119,5 +124,5 @@ export async function GET(req: NextRequest) {
     // Limpieza: acciones pendientes caducadas.
     await admin.from('acciones_pendientes').update({ estado: 'caducada' }).eq('estado', 'pendiente').lt('expira_at', new Date().toISOString())
 
-    return NextResponse.json({ ok: true, enviados, errores })
+    return NextResponse.json({ ok: true, enviados, errores, pruebas })
 }

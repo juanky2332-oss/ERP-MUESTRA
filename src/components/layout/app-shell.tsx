@@ -16,6 +16,7 @@ import { QuickCreateMenu } from '@/components/layout/quick-create-menu'
 import { Paleta, abrirPaleta } from '@/components/layout/paleta'
 import { BarraCarga } from '@/components/layout/barra-carga'
 import { Campana } from '@/components/layout/campana'
+import { BannerPrueba } from '@/components/layout/banner-prueba'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
@@ -117,6 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </Button>
                     </div>
                 </header>
+                <BannerPrueba />
 
                 <main className="flex-1 min-w-0 overflow-x-clip p-4 md:p-8 lg:p-10 pb-28 md:pb-12">
                     <div className="max-w-7xl mx-auto">

@@ -5,6 +5,7 @@ import OpenAI from 'openai'
 import { getContexto } from '@/lib/auth'
 import { REGLAS_PARTES } from '@/lib/ocr-prompts'
 import { exigirFuncion } from '@/lib/modulos-servidor'
+import { exigirCupoIA, registrarUsoIA } from '@/lib/ai/uso'
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY
@@ -16,6 +17,7 @@ export async function processDocumentWithOCR(formData: FormData) {
         const file = formData.get('file') as File
         const type = formData.get('type') as string // 'gasto' | 'albaran_firmado'
         await exigirFuncion(ctx, type === 'albaran_firmado' ? 'firmados' : 'gastos_ia')
+        await exigirCupoIA(ctx)
 
         if (!file) {
             return { success: false, error: 'No se ha proporcionado ningún archivo.' }
@@ -68,6 +70,7 @@ Extrae los siguientes campos: emisor_nombre, emisor_cif, receptor_nombre, recept
             response_format: { type: "json_object" }
         })
 
+        registrarUsoIA(ctx, { accion: 'ocr_' + (type || 'documento'), modelo: process.env.OPENAI_MODEL_OCR || MODELO_TEXTO_BARATO, tokensEntrada: response.usage?.prompt_tokens || 1500, tokensSalida: response.usage?.completion_tokens || 600 }).catch(() => { })
         const content = response.choices[0].message.content
         if (!content) throw new Error('No se obtuvo respuesta de OpenAI')
 

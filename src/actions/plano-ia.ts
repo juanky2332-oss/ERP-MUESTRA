@@ -7,7 +7,7 @@
 import { revalidatePath } from 'next/cache'
 import { getContexto, assertPermiso, mensajeError } from '@/lib/auth'
 import { auditar } from '@/lib/auditoria'
-import { comprobarCupoIA, registrarUsoIA } from '@/lib/ai/uso'
+import { comprobarCupoIA, exigirCupoIA, registrarUsoIA } from '@/lib/ai/uso'
 import { moduloActivo } from '@/lib/modulos'
 import { crearDocumento } from '@/lib/documentos/crear'
 import { leerDocumento } from '@/lib/plano-ia/ia'
@@ -34,7 +34,7 @@ async function ctxPlanos(escribir = false) {
     assertPermiso(ctx, 'presupuestos')
     if (escribir && ctx.rol === 'lectura') throw new Error('Tu usuario es de solo lectura.')
     const { data: emp } = await ctx.supabase.from('empresas').select('modulos').eq('id', ctx.empresaId).maybeSingle()
-    if (!moduloActivo(emp?.modulos, 'presupuesto_plano')) throw new Error('El módulo «Presupuesto desde plano» no está activo en tu empresa.')
+    if (!moduloActivo(emp?.modulos, 'presupuesto_plano') || emp?.modulos?.prueba) throw new Error('El módulo «Presupuesto desde plano» no está activo en tu empresa.')
     return ctx
 }
 
@@ -196,6 +196,7 @@ export async function guardarAjustesPlano(a: AjustesPlano) {
 export async function actualizarMercadoPlano() {
     try {
         const ctx = await ctxPlanos(true)
+        await exigirCupoIA(ctx)
         const r = await actualizarMercado(false)
         if (r.nuevo) registrarUsoIA(ctx, { accion: 'plano_mercado', modelo: 'gpt-4o-mini', costeFijo: 0.06 }).catch(() => { })
         return { success: true as const, precios: r.precios, actualizado: r.actualizado, nuevo: r.nuevo }
@@ -210,6 +211,7 @@ export async function precioMercadoComponente(descripcion: string, unidad: strin
         const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
         const { count } = await ctx.supabase.from('ia_uso').select('id', { count: 'exact', head: true }).eq('accion', 'plano_precio').gte('created_at', hoy.toISOString())
         if ((count || 0) >= 40) throw new Error('Has llegado a las 40 búsquedas de precio de hoy. Mañana vuelves a tenerlas.')
+        await exigirCupoIA(ctx)
         const r = await precioComponente(descripcion, unidad)
         registrarUsoIA(ctx, { accion: 'plano_precio', modelo: 'gpt-4o-mini', costeFijo: 0.01 }).catch(() => { })
         return { success: true as const, ...r }

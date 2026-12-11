@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getContexto, requirePermiso, mensajeError } from '@/lib/auth'
+import { exigirCupoIA, registrarLecturaIA } from '@/lib/ai/uso'
 import { exigirFuncion } from '@/lib/modulos-servidor'
 import { descargarArchivo, parsearRutaArchivo } from '@/lib/archivos-servidor'
 import {
@@ -16,10 +17,12 @@ export async function analizarFirmado(archivoUrl: string) {
     try {
         const ctx = await requirePermiso('documentos')
         await exigirFuncion(ctx, 'firmados')
+        await exigirCupoIA(ctx)
         const ruta = parsearRutaArchivo(archivoUrl)
         if (!ruta || ruta.bucket !== 'albaranes-firmados') throw new Error('Archivo no válido')
         const { buffer, contentType } = await descargarArchivo(ctx, archivoUrl)
         const datos = await leerDocumentoFirmado(ctx, buffer, contentType)
+        registrarLecturaIA(ctx, 'ocr_firmado_web').catch(() => { })
         const candidatos = await sugerirVinculos(ctx, datos)
         return { success: true as const, datos, candidatos }
     } catch (e) {
