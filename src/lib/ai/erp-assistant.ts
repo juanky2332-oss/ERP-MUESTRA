@@ -8,6 +8,7 @@ import { ejecutarLectura, formatEuro } from "@/lib/ai/herramientas-lectura"
 import { buscarDocumentoPorNumero, emailsDeCliente, NOMBRE, type TipoDocumento } from "@/lib/documentos/servidor"
 import { crearAccion, describirAccion, ejecutarAccion, cancelarAccion, ultimaAccionPendiente, type Accion } from "@/lib/acciones/servidor"
 import { resumenCobros, borradorReclamacion, conInfo, CAMPOS_FACTURA_COBRO } from "@/lib/cobros/servidor"
+import { soloCliente, totalesCobro } from "@/lib/cobros/por-cliente"
 import { hoyISO, etiquetaMetodo, METODOS_PAGO, offsetMadrid, rangoDiaMadrid } from "@/lib/cobros/vencimientos"
 import { CATEGORIAS_GASTO } from "@/lib/gastos/servidor"
 import { registrarUsoIA, comprobarCupoIA } from "@/lib/ai/uso"
@@ -378,17 +379,30 @@ async function ejecutarAccionTool(ctx: Contexto, name: string, args: any, ultimo
         case 'get_cobros_vencimientos': {
             if (!tienePermiso(ctx.rol, 'economico') && !tienePermiso(ctx.rol, 'ver')) return { error: 'Sin permiso' }
             const r = await resumenCobros(ctx)
-            let lista = args.filtro === 'vencidas' ? r.vencidas
-                : args.filtro === 'vencen_pronto' ? r.proximas.filter(f => (f.info.dias ?? 999) <= (args.dias || 7)).concat(r.venceHoy)
-                    : args.filtro === 'parciales' ? r.parciales
-                        : r.pendientes
-            if (args.client_name) lista = lista.filter(f => f.cliente_razon_social.toLowerCase().includes(String(args.client_name).toLowerCase()))
+            // Si pregunta por un cliente, TODO (lista y resumen) es solo de ese cliente:
+            // antes el resumen salía con los totales de todos los clientes.
+            const nombre = String(args.client_name || '').trim()
+            const delCliente = (fs: typeof r.pendientes) => soloCliente(fs, nombre)
+            const pendientes = delCliente(r.pendientes)
+            const vencidas = delCliente(r.vencidas)
+            const parciales = delCliente(r.parciales)
+            const proximas = delCliente(r.proximas.filter(f => (f.info.dias ?? 999) <= (args.dias || 7)).concat(r.venceHoy))
+            const lista = args.filtro === 'vencidas' ? vencidas
+                : args.filtro === 'vencen_pronto' ? proximas
+                    : args.filtro === 'parciales' ? parciales
+                        : pendientes
+            const t = totalesCobro(pendientes, vencidas)
+            const clientes = [...new Set(pendientes.map(f => f.cliente_razon_social))]
             return {
+                ambito: nombre ? (clientes.length ? `Solo ${clientes.join(', ')}` : `Ningún cliente con «${args.client_name}» tiene facturas pendientes`) : 'Todos los clientes',
                 resumen: {
-                    pendiente_total: formatEuro(r.pendienteTotal), vencido_total: formatEuro(r.vencidoTotal), num_vencidas: r.vencidas.length,
-                    vencen_hoy: r.venceHoy.length, vencen_esta_semana: r.venceEstaSemana, cobrado_este_mes: formatEuro(r.cobradoEsteMes), parciales: r.parciales.length,
+                    pendiente_total: formatEuro(t.pendiente), vencido_total: formatEuro(t.vencido), num_vencidas: t.numVencidas,
+                    num_pendientes: t.numPendientes, parciales: parciales.length,
+                    vencen_hoy: delCliente(r.venceHoy).length,
+                    ...(nombre ? {} : { vencen_esta_semana: r.venceEstaSemana, cobrado_este_mes: formatEuro(r.cobradoEsteMes) }),
                 },
                 facturas: lista.slice(0, 40).map(f => ({ numero: f.numero, cliente: f.cliente_razon_social, total: formatEuro(f.info.total), cobrado: formatEuro(f.info.cobrado), pendiente: formatEuro(f.info.pendiente), vencimiento: f.fecha_vencimiento, situacion: f.info.etiqueta })),
+                nota: 'Las cifras del resumen corresponden exactamente a las facturas de la lista del ámbito indicado. No mezcles totales de otros clientes.',
             }
         }
         case 'get_agenda': {
@@ -442,7 +456,7 @@ async function ejecutarAccionTool(ctx: Contexto, name: string, args: any, ultimo
         case 'get_albaranes_firmados': {
             const est = await estadoFirmas(ctx)
             const f = args.filtro || 'todos'
-            if (f === 'albaranes_sin_firma') return { albaranes_sin_firma: est.albaranesSinFirma.filter((a: any) => !args.client_name || (a.cliente_razon_social || '').toLowerCase().includes(String(args.client_name).toLowerCase())).slice(0, 40).map((a: any) => ({ numero: a.numero, cliente: a.cliente_razon_social, fecha: a.fecha, total: formatEuro(Number(a.total)) })), total: est.albaranesSinFirma.length }
+            if (f === 'albaranes_sin_firma') { const sinFirma = est.albaranesSinFirma.filter((a: any) => !args.client_name || (a.cliente_razon_social || '').toLowerCase().includes(String(args.client_name).toLowerCase())); return { albaranes_sin_firma: sinFirma.slice(0, 40).map((a: any) => ({ numero: a.numero, cliente: a.cliente_razon_social, fecha: a.fecha, total: formatEuro(Number(a.total)) })), total: sinFirma.length } }
             if (f === 'facturas_sin_soporte') return { facturas_sin_soporte_firmado: est.facturasSinSoporte.slice(0, 40).map((x: any) => ({ numero: x.numero, cliente: x.cliente_razon_social, fecha: x.fecha, total: formatEuro(Number(x.total)) })), total: est.facturasSinSoporte.length }
             let q = ctx.supabase.from('albaranes_firmados').select('tipo, numero_documento, fecha_documento, cliente_razon_social, firmante_nombre, firmado, incidencias, created_at, origen, albaranes(numero), facturas(numero)').order('created_at', { ascending: false }).limit(Math.min(Number(args.limit) || 30, 100))
             if (f === 'pendientes_de_unir') q = q.is('albaran_id', null).is('factura_id', null)
