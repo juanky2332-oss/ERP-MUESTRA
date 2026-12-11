@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Download, Video, X } from 'lucide-react'
+import { Download, Rocket, Video, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { leerPrueba, diasRestantes, type Prueba } from '@/lib/prueba/reglas'
 
@@ -34,6 +34,8 @@ export function BannerPrueba() {
     if (!prueba) return null
     const dias = diasRestantes(prueba)
     const videollamada = process.env.NEXT_PUBLIC_URL_VIDEOLLAMADA || 'https://transformaconia.com/contacto/?utm_source=erp&utm_medium=prueba'
+    // Pasar de la prueba a usarlo de verdad: contacto con el motivo ya puesto.
+    const contratar = process.env.NEXT_PUBLIC_URL_CONTRATAR || 'https://transformaconia.com/contacto/?utm_source=erp&utm_medium=prueba&utm_campaign=contratar&motivo=Quiero%20usar%20IndunexIA%20con%20mis%20datos'
 
     return (
         <div className="degradado text-white text-xs md:text-sm px-3 md:px-8 py-2 flex items-center gap-2 md:gap-4 flex-wrap">
@@ -48,8 +50,11 @@ export function BannerPrueba() {
                         <Download className="h-3.5 w-3.5" /> Instalar
                     </button>
                 )}
-                <a href={videollamada} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-white text-[#5b1aa8] px-2.5 py-1 font-bold">
+                <a href={videollamada} target="_blank" rel="noopener noreferrer" className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 font-bold">
                     <Video className="h-3.5 w-3.5" /> Videollamada
+                </a>
+                <a href={contratar} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-white text-[#5b1aa8] px-2.5 py-1 font-extrabold shadow-sm hover:brightness-95">
+                    <Rocket className="h-3.5 w-3.5" /> <span className="sm:hidden">Contratar</span><span className="hidden sm:inline">Quiero usarlo con mis datos</span>
                 </a>
             </div>
             {ayudaIos && (
