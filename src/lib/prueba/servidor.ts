@@ -14,7 +14,8 @@ const MAX_MES = () => Number(process.env.PRUEBAS_MAX_MES || 150)
 /** Tope INTERNO de IA por usuario de prueba, en euros. No se anuncia en ningún sitio. */
 const TOPE_IA_PRUEBA = () => Number(process.env.PRUEBA_TOPE_IA_EUR || 0.5)
 
-export const APP_URL = () => (process.env.NEXT_PUBLIC_APP_URL || 'https://erp-muestra.vercel.app').replace(/\/$/, '')
+/** Dirección pública de la prueba (los correos nunca enseñan «vercel.app»). */
+export const APP_URL = () => (process.env.PRUEBA_URL || 'https://erp.transformaconia.com').replace(/\/$/, '')
 export const URL_VIDEOLLAMADA = () => process.env.NEXT_PUBLIC_URL_VIDEOLLAMADA || 'https://transformaconia.com/contacto/?utm_source=erp&utm_medium=prueba'
 
 const FIRMA = { nombre: 'Transforma con IA', email: process.env.PRUEBAS_RESPONDER_A || null }
