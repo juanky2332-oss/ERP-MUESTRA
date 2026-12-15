@@ -290,6 +290,8 @@ export async function resumenDiarioPruebas() {
     const ayer = sumarDiasISO(hoy, -1)
     const activas = filas.filter(f => f.estado === 'activa')
     const nuevas = filas.filter(f => f.prueba.desde === ayer)
+    // Solo se manda si ayer se apuntó alguien: sin altas nuevas, no hay mensaje.
+    if (!nuevas.length) return
     const usaronAyer = activas.filter(f => f.prueba.uso?.dias?.includes(ayer))
     const instaladas = activas.filter(f => f.prueba.uso?.instalada)
     const acaban = activas.filter(f => f.diasRestantes <= 2)
